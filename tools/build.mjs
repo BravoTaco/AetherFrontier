@@ -13,6 +13,9 @@ function visit(file) {
     const imports = /^import\s+\{[^}]+\}\s+from\s+['"](.+?)['"];\s*$/gm;
     for (const match of code.matchAll(imports)) visit(resolve(dirname(file), match[1]));
     code = code.replace(imports, '').replace(/^export\s*\{[^}]+\};\s*$/gm, '').replace(/^export\s+(?=const |let |function )/gm, '');
+    // Embed sprite files for the self-contained distribution.
+    code = code.replace(/"(assets\/ships\/[a-z-]+\.svg)"/g, (_, asset) =>
+        JSON.stringify('data:image/svg+xml;base64,' + readFileSync(resolve(root, asset)).toString('base64')));
     chunks.push(`// ===== ${relative(root, file)} =====\n${code}`);
 }
 visit(resolve(root, 'src/main.js'));

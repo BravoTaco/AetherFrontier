@@ -1,4 +1,4 @@
-# Aether Frontier — web source (V9.2)
+# Aether Frontier — web source (V9.3)
 
 A mobile-first interface redesign of the modular V8.6.1 browser game. Five independent screens, a fixed bottom navigation dock, compact resource HUD, shipyard cards, sector map and adjustable damage labels. Combat continues while management screens are open; the canvas renderer skips hidden combat screens. No Android project, framework, package installation, or external assets are required. The existing V8.6 save key (`aether-frontier-v1`) and version 7 save schema are retained. Saves are local to the browser origin; moving to another origin or opening a different file may not carry over an existing save.
 
@@ -14,7 +14,7 @@ python -m http.server 8000
 
 On Windows, `py -m http.server 8000` also works if the Python launcher is installed. Open `http://localhost:8000` in a browser. On a phone connected to the same trusted local Wi-Fi, open `http://<PC-LAN-IP>:8000` (allow the server through your firewall on private networks only). Native ES modules require HTTP(S) in most browsers; opening the source `index.html` directly as a file is not recommended.
 
-Alternatively use any static web host. Serve `index.html`, `src/`, and `styles/` together, preserving relative paths. There is no backend.
+Alternatively use any static web host. Serve `index.html`, `src/`, `styles/`, and `assets/` together, preserving relative paths. There is no backend.
 
 ## Portable build
 
@@ -48,7 +48,7 @@ No `npm install` is necessary. The small build script supports this project's na
 | `src/graphics/math.js` | Canvas dimensions, interpolation and random helpers |
 | `src/graphics/primitives.js` | Shared drawing primitives |
 | `src/graphics/movement.js` | Fighter strafing, frigate advance, ship positions |
-| `src/graphics/ships.js` | Ship silhouettes, armor, turrets, engine visuals |
+| `src/graphics/ships.js` | HD ship sprite rendering, animated turrets, engines and damage effects |
 | `src/graphics/effects.js` | Weapon animations and destruction |
 | `src/graphics/background.js` | Sector backgrounds and starfield |
 | `src/graphics/renderer.js` | Render loop, camera, impact display, HUD and ship inspection |
@@ -71,3 +71,8 @@ No intentional combat balance or economy changes were introduced in this refacto
 
 ## V9.2 mobile layout
 The standalone document owns vertical scrolling; the resource HUD sticks at the top and bottom navigation stays fixed. Landscape uses a shorter HUD/navigation. Swiping on the battlefield scrolls the page rather than inspecting a ship. The chat edition additionally uses compact pages to avoid nested scrolling.
+
+## V9.3 HD ship sprites
+Twelve original scalable SVG sprites in `assets/ships/` (1040 × 640 intrinsic size, transparent background) cover flagship, fighter, frigate and dreadnought in allied, hostile and corrupted colors. Sprite paths are centralized in `src/graphics/ship-assets.js`. All hulls face right and share a centered 104 × 64 world-unit viewBox; the renderer retains original movement and ship scale, while engines, turrets and damage effects are rendered separately. The shipyard uses higher resolution previews. The build script embeds all SVGs in the portable HTML; the GitHub Pages version loads assets from relative paths. No engine stats or save schema changes. If an asset fails to load, the renderer falls back to the old procedural hull.
+
+V9.3 verification: all four engine regression tests passed. All 12 SVGs loaded in the portable build, and the shipyard previews rendered in mobile-sized Chromium. Direct HTTP navigation was blocked by the test environment, so native module loading on GitHub Pages and physical phone performance remain unverified.

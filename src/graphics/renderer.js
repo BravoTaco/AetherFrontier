@@ -6,7 +6,7 @@ import { foe, VICTORY_MS } from '../config.js';
 import { W, H, T, clamp, mix, rnd } from './math.js';
 import { glow, line, poly } from './primitives.js';
 import { position } from './movement.js';
-import { ship } from './ships.js';
+import { ship, preloadShipSprites } from './ships.js';
 import { weapon, destruction } from './effects.js';
 import { background, stars } from './background.js';
 const cv = $('battlefield');
@@ -299,8 +299,18 @@ export function startRenderer() {
         if (!document.fullscreenElement)
             expand(false);
     });
-    for (let c of document.querySelectorAll('[data-ship]'))
-        ship(c.getContext('2d'), { type: c.dataset.ship, x: 56, y: 44, k: 1, angle: 0 }, 0);
+    function drawShipyardPreviews() {
+        for (const c of document.querySelectorAll('[data-ship]')) {
+            const context = c.getContext('2d');
+            c.width = 336;
+            c.height = 264;
+            context.setTransform(3, 0, 0, 3, 0, 0);
+            const k = { fighter: 1.5, frigate: 1.15, dread: .92 }[c.dataset.ship] || 1;
+            ship(context, { type: c.dataset.ship, x: 61, y: 44, k, angle: 0 }, 0);
+        }
+    }
+    drawShipyardPreviews();
+    preloadShipSprites().then(drawShipyardPreviews);
     let pointerStart = null;
     cv.addEventListener('pointerdown', e => { pointerStart = { x: e.clientX, y: e.clientY }; });
     cv.addEventListener('pointercancel', () => { pointerStart = null; });

@@ -1,8 +1,8 @@
-// Procedural ship silhouettes, armor, turrets and engines.
+// HD vector sprites with animated engines, turrets and damage effects.
 import { poly, glow, line } from './primitives.js';
-import { T, clamp, rnd } from './math.js';
+import { SHIP_SPRITE_URLS } from './ship-assets.js';
 const hulls = { flagship: [[30, 0], [12, -8], [-5, -11], [-24, -23], [-21, -7], [-31, -5], [-31, 5], [-21, 7], [-24, 23], [-5, 11], [12, 8]], fighter: [[23, 0], [4, -6], [-15, -18], [-12, -5], [-21, -3], [-21, 3], [-12, 5], [-15, 18], [4, 6]], frigate: [[33, 0], [22, -9], [3, -11], [-12, -19], [-26, -19], [-22, -9], [-32, -7], [-32, 7], [-22, 9], [-26, 19], [-12, 19], [3, 11], [22, 9]], dread: [[42, 0], [29, -13], [10, -16], [-10, -25], [-32, -22], [-30, -12], [-42, -9], [-42, 9], [-30, 12], [-32, 22], [-10, 25], [10, 16], [29, 13]] };
-export function ship(c, u, t, enemy = false, quality = "high", region = -1) {
+function fallbackShip(c, u, t, enemy = false, quality = "high", region = -1) {
     let k = u.type;
     let col = enemy ? (region === 3 ? '#ce7bff' : '#ff709d') : '#65ffe3';
     let tail = { fighter: -20, flagship: -30, frigate: -31, dread: -41 }[k];
@@ -56,6 +56,75 @@ export function ship(c, u, t, enemy = false, quality = "high", region = -1) {
             c.fillRect(-11 - p * 24, 6 + Math.sin(j * 2 + t) * p * 7, 1.5 + p * 4, 1.5 + p * 3);
         }
         c.globalAlpha = 1;
+    }
+    c.restore();
+}
+
+// Keep the original procedural drawing as a fallback if an asset cannot load.
+const spriteImages = new Map();
+const spriteEngines = {
+    fighter: [[-20,-4,2],[-20,4,2]],
+    flagship: [[-31,-5,2.8],[-31,5,2.8]],
+    frigate: [[-32,-5,3],[-32,5,3],[-27,-15,2.2],[-27,15,2.2]],
+    dread: [[-42,-10,3.3],[-44,0,3.6],[-42,10,3.3],[-32,-20,2.3],[-32,20,2.3]]
+};
+export function preloadShipSprites() {
+    return Promise.all(Object.entries(SHIP_SPRITE_URLS).flatMap(([faction, ships]) =>
+        Object.entries(ships).map(([type, url]) => new Promise(resolve => {
+            const image = new Image();
+            const key = faction + ':' + type;
+            image.onload = () => { spriteImages.set(key, image); resolve(true); };
+            image.onerror = () => { console.warn('Ship sprite failed to load:', key); resolve(false); };
+            image.src = url;
+        }))));
+}
+export function ship(c, u, t, enemy = false, quality = 'high', region = -1) {
+    const type = u.type;
+    const faction = enemy ? (region === 3 ? 'corrupted' : 'hostile') : 'allied';
+    const sprite = spriteImages.get(faction + ':' + type);
+    if (!sprite) return fallbackShip(c, u, t, enemy, quality, region);
+    const color = faction === 'allied' ? '#65ffe3' : faction === 'corrupted' ? '#d17aff' : '#ff557b';
+    c.save();
+    c.translate(u.x, u.y);
+    c.rotate(u.angle || 0);
+    c.scale(u.k, u.k);
+    // Live exhaust is drawn underneath each static hull; the baked sprite contains only the nozzle glow.
+    for (const [x, y, radius] of spriteEngines[type]) {
+        const length = (quality === 'calm' ? 9 : 15 + 6 * Math.sin(t * 15 + y + u.x)) * (radius / 2.7);
+        const gradient = c.createLinearGradient(x - length, y, x + 1, y);
+        gradient.addColorStop(0, 'transparent');
+        gradient.addColorStop(.55, color + '55');
+        gradient.addColorStop(.85, color);
+        gradient.addColorStop(1, '#ffffff');
+        poly(c, [[x+1,y-radius*.7],[x-length,y],[x+1,y+radius*.7]], gradient);
+    }
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(sprite, -52, -32, 104, 64);
+    // Rotate weapon barrels independently of the ship hull, as before.
+    if (type === 'dread' || type === 'frigate') {
+        for (const y of [-10, 10]) {
+            c.save();
+            c.translate(-7, y);
+            c.rotate(u.turret || 0);
+            poly(c, [[-2.8,-2.1],[3,-2.1],[4,0],[3,2.1],[-2.8,2.1]], '#263947', '#91a6b1');
+            c.fillStyle = '#a9bbc0';
+            c.fillRect(2, -1.5, 8, 1.1);
+            c.fillRect(2, .4, 8, 1.1);
+            c.fillStyle = color;
+            c.fillRect(9.2, -1.5, .8, 3);
+            c.restore();
+        }
+    }
+    if (u.hp !== undefined && u.hp / u.maxHp < .55) {
+        const q = 1 - u.hp / u.maxHp;
+        glow(c, -11, 6, 6 + q * 7, '#ff914a99');
+        for (let j = 0; j < 5; j++) {
+            const p = (t * .7 + j * .21) % 1;
+            c.globalAlpha = (1 - p) * q;
+            c.fillStyle = j % 2 ? '#a7a9b1' : '#ffca7b';
+            c.fillRect(-11 - p * 24, 6 + Math.sin(j * 2 + t) * p * 7, 1.5 + p * 4, 1.5 + p * 3);
+        }
     }
     c.restore();
 }
