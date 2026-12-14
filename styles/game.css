@@ -213,6 +213,8 @@ small,.muted {
 }
 .scene {
   position:relative;
+  /* Match the 480 × 320 logical battlefield at every inline width. */
+  width:100%;
   aspect-ratio:3/2;
   background:#050b16;
   overflow:hidden;
@@ -671,9 +673,6 @@ small,.muted {
 @media(min-width:700px) {
   .game-shell {
     padding:20px 22px 100px;
-  }
-  .battle-card .scene {
-    max-height:440px;
   }
   .ship-list {
     grid-template-columns:1fr 1fr;
