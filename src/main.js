@@ -3,7 +3,7 @@ import { s, clock, loadGame, persistGame } from './state.js';
 import { $, say } from './dom.js';
 import { catchup } from './simulation.js';
 import { render, bindUI } from './ui.js';
-import { startRenderer } from './graphics/renderer.js';
+import { startRenderer } from './graphics/renderer.js?v=9.4.4';
 function save() {
     const ok = persistGame(clock.last);
     $('saveStatus').textContent = ok ? 'Progress saved on this device' : 'Storage unavailable · session only';

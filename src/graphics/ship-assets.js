@@ -1,21 +1,21 @@
 // Static sprite URLs, relative to index.html; portable builds embed these files.
 export const SHIP_SPRITE_URLS = {
     "allied": {
-        "fighter": "assets/ships/allied-interceptor.webp",
+        "fighter": "assets/ships/allied-fighter-v944.webp",
         "flagship": "assets/ships/allied-flagship.webp",
-        "frigate": "assets/ships/allied-frigate-hd.webp",
-        "dread": "assets/ships/allied-dread-hd.webp"
+        "frigate": "assets/ships/allied-frigate-v944.webp",
+        "dread": "assets/ships/allied-dread-v944.webp"
     },
     "hostile": {
-        "fighter": "assets/ships/hostile-fighter.webp",
+        "fighter": "assets/ships/hostile-fighter-v944.webp",
         "flagship": "assets/ships/hostile-flagship.webp",
-        "frigate": "assets/ships/hostile-frigate.webp",
-        "dread": "assets/ships/hostile-dread.webp"
+        "frigate": "assets/ships/hostile-frigate-v944.webp",
+        "dread": "assets/ships/hostile-dread-v944.webp"
     },
     "corrupted": {
-        "fighter": "assets/ships/corrupted-fighter.webp",
+        "fighter": "assets/ships/corrupted-fighter-v944.webp",
         "flagship": "assets/ships/corrupted-flagship.webp",
-        "frigate": "assets/ships/corrupted-frigate.webp",
-        "dread": "assets/ships/corrupted-dread.webp"
+        "frigate": "assets/ships/corrupted-frigate-v944.webp",
+        "dread": "assets/ships/corrupted-dread-v944.webp"
     }
 };

@@ -6,7 +6,7 @@ import { foe, VICTORY_MS } from '../config.js';
 import { W, H, T, clamp, mix, rnd } from './math.js';
 import { glow, line, poly } from './primitives.js';
 import { position } from './movement.js';
-import { ship, preloadShipSprites } from './ships.js';
+import { ship, preloadShipSprites } from './ships.js?v=9.4.4';
 import { weapon, destruction } from './effects.js';
 import { background, stars } from './background.js';
 const cv = $('battlefield');
@@ -81,30 +81,14 @@ function frame(ms) {
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.drawImage(bg, 0, 0, W, H);
     for (let [x, y, a] of stars) {
-        ctx.globalAlpha = .3 + a * .6;
+        ctx.globalAlpha = .12 + a * .28;
         ctx.fillStyle = '#e0efff';
         let X = (x - (ms / 1000 * (.4 + a * 2)) % W + W) % W;
-        ctx.fillRect(X, y, .5 + a * 1.2, .5 + a * 1.2);
+        ctx.fillRect(X, y, .35 + a * .6, .35 + a * .6);
         if (age < .8 && quality !== 'calm')
             line(ctx, X, y, X + 22 * (1 - age / .8), y, '#bceaff66', .7);
     }
     ctx.globalAlpha = 1;
-    if (region === 0 || region === 3) {
-        for (let j = 0; j < 12; j++) {
-            let x = (rnd(j + 8) * W - ms * .006 * (1 + j % 3) % W + W) % W;
-            let y = rnd(j + 60) * H;
-            let r = 2 + rnd(j + 9) * 7;
-            ctx.fillStyle = '#67748655';
-            ctx.beginPath();
-            for (let k = 0; k < 7; k++) {
-                let ang = k * T / 7;
-                let rr = r * (.7 + rnd(j * 7 + k) * .4);
-                k ? ctx.lineTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr) : ctx.moveTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr);
-            }
-            ctx.closePath();
-            ctx.fill();
-        }
-    }
     let count = positions.length;
     let desired = autoCamera && quality !== 'calm' ? (count < 5 ? 1.03 : count < 12 ? .99 : count < 32 ? .95 : .92) : 1;
     let live = positions.filter(u => u.hp > 0);
@@ -119,25 +103,6 @@ function frame(ms) {
     ctx.save();
     ctx.translate(view.x + Math.sin(ms * .1) * shake, view.y + Math.cos(ms * .12) * shake);
     ctx.scale(view.z, view.z);
-    if (quality !== 'calm')
-        for (let a of live.filter((u, i) => quality === 'high' || i % 2 === 0)) {
-            let col = a.id[0] === 'A' ? '#5affdf' : '#ff7f9d';
-            ctx.save();
-            ctx.translate(a.x, a.y);
-            ctx.rotate(a.angle);
-            for (let j of [-4, 4]) {
-                let g = ctx.createLinearGradient(-70, 0, -12, 0);
-                g.addColorStop(0, 'transparent');
-                g.addColorStop(1, col + '66');
-                ctx.strokeStyle = g;
-                ctx.lineWidth = 2 * a.k;
-                ctx.beginPath();
-                ctx.moveTo(-70 * a.k, j);
-                ctx.quadraticCurveTo(-35 * a.k, j + Math.sin(a.phase) * 8, -15 * a.k, j);
-                ctx.stroke();
-            }
-            ctx.restore();
-        }
     for (let e of m.events) {
         let a = map[e.a];
         let b = map[e.b];
@@ -150,11 +115,14 @@ function frame(ms) {
                 ctx.globalAlpha = 1 - q;
                 let col = e.shield ? '#82dfff' : '#ffc18a';
                 glow(ctx, b.x, b.y, (e.splash ? 8 : 15) * (1 + q), col + '99');
-                ctx.strokeStyle = col;
-                ctx.lineWidth = 1.3;
-                ctx.beginPath();
-                ctx.arc(b.x, b.y, 4 + q * (e.splash ? 11 : 20), 0, T);
-                ctx.stroke();
+                if (!e.shield) {
+                    for (let j = 0; j < 5; j++) {
+                        const angle = rnd(j + e.at) * T;
+                        const r = q * (8 + rnd(j + 30) * 15);
+                        const x = b.x + Math.cos(angle) * r, y = b.y + Math.sin(angle) * r;
+                        line(ctx, x, y, x + Math.cos(angle)*4, y + Math.sin(angle)*4, '#ffcf8a', .8);
+                    }
+                }
                 ctx.restore();
             }
         }
@@ -181,19 +149,14 @@ function frame(ms) {
             ctx.fillText('×' + a.weight, a.x, y + 13);
         }
         if (a.shield > 0 && (wall - a.hit < 400 || a.id[0] === 'A' && wall < m.braceUntil)) {
-            ctx.strokeStyle = '#8cdaff99';
-            ctx.lineWidth = .8;
-            ctx.beginPath();
-            ctx.ellipse(a.x, a.y, 28 * a.k, 22 * a.k, 0, 0, T);
-            ctx.stroke();
-            if (quality === 'high') {
-                for (let j = 0; j < 6; j++) {
-                    let ang = j * T / 6;
-                    ctx.beginPath();
-                    ctx.arc(a.x + Math.cos(ang) * 15 * a.k, a.y + Math.sin(ang) * 13 * a.k, 7 * a.k, 0, T);
-                    ctx.stroke();
-                }
-            }
+            ctx.save();
+            const flash = wall < m.braceUntil && a.id[0] === 'A' ? .50 : Math.max(0,1-(wall-a.hit)/400);
+            const rx = ({fighter:25,flagship:35,frigate:38,dread:48}[a.type])*a.k;
+            const ry = ({fighter:23,flagship:26,frigate:23,dread:28}[a.type])*a.k;
+            ctx.translate(a.x,a.y); ctx.rotate(a.angle); ctx.scale(rx,ry);
+            const field = ctx.createRadialGradient(0,0,0,0,0,1);
+            field.addColorStop(0,'transparent'); field.addColorStop(.65,'transparent'); field.addColorStop(.90,'#4babff22'); field.addColorStop(.98,'#a8edffcc'); field.addColorStop(1,'transparent');
+            ctx.globalAlpha = flash*.65; ctx.fillStyle=field; ctx.beginPath(); ctx.arc(0,0,1,0,T); ctx.fill(); ctx.restore();
         }
         if (a.id === selected) {
             ctx.strokeStyle = '#fff3b0';

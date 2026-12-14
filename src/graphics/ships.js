@@ -1,6 +1,6 @@
 // Textured raster sprites with animated engines, turrets and damage effects.
 import { poly, glow, line } from './primitives.js';
-import { SHIP_SPRITE_URLS } from './ship-assets.js';
+import { SHIP_SPRITE_URLS } from './ship-assets.js?v=9.4.4';
 const hulls = { flagship: [[30, 0], [12, -8], [-5, -11], [-24, -23], [-21, -7], [-31, -5], [-31, 5], [-21, 7], [-24, 23], [-5, 11], [12, 8]], fighter: [[23, 0], [4, -6], [-15, -18], [-12, -5], [-21, -3], [-21, 3], [-12, 5], [-15, 18], [4, 6]], frigate: [[33, 0], [22, -9], [3, -11], [-12, -19], [-26, -19], [-22, -9], [-32, -7], [-32, 7], [-22, 9], [-26, 19], [-12, 19], [3, 11], [22, 9]], dread: [[42, 0], [29, -13], [10, -16], [-10, -25], [-32, -22], [-30, -12], [-42, -9], [-42, 9], [-30, 12], [-32, 22], [-10, 25], [10, 16], [29, 13]] };
 function fallbackShip(c, u, t, enemy = false, quality = "high", region = -1) {
     let k = u.type;
@@ -74,7 +74,7 @@ export function preloadShipSprites() {
             const image = new Image();
             const key = faction + ':' + type;
             image.onload = () => { spriteImages.set(key, image); resolve(true); };
-            image.onerror = () => { console.warn('Ship sprite failed to load:', key); resolve(false); };
+            image.onerror = () => { console.warn('Ship sprite failed to load:', key, url); resolve(false); };
             image.src = url;
         }))));
 }
@@ -88,10 +88,10 @@ export function ship(c, u, t, enemy = false, quality = 'high', region = -1) {
     c.translate(u.x, u.y);
     c.rotate(u.angle || 0);
     c.scale(u.k, u.k);
-    // Custom allied artwork includes its own exhaust and fixed weapon barrels.
-    const interceptorArtwork = faction === "allied" && type === "fighter";
-    const frigateArtwork = faction === "allied" && type === "frigate";
-    const dreadArtwork = faction === "allied" && type === "dread";
+    // Custom high-fidelity artwork includes its own exhaust and fixed weapon barrels.
+    const interceptorArtwork = type === "fighter";
+    const frigateArtwork = type === "frigate";
+    const dreadArtwork = type === "dread";
     const integratedArtwork = interceptorArtwork || frigateArtwork || dreadArtwork;
     // Other ships use separately animated exhaust.
     for (const [x, y, radius] of (integratedArtwork ? [] : spriteEngines[type])) {

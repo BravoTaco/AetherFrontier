@@ -13,7 +13,7 @@ export function weapon(ctx, a, b, e, q) {
     let Y = mix(y, b.y, p);
     let style = e.kind === 'barrage' ? 5 : a.type === 'dread' ? (e.shield ? 4 : 5) : a.type === 'frigate' ? (e.shield ? 1 : 2) : a.type === 'flagship' ? 3 : 0;
     ctx.save();
-    ctx.globalAlpha = 1 - q * .65;
+    ctx.globalAlpha = 1 - q * .25;
     ctx.lineCap = 'round';
     if (style === 5 || style === 4) {
         let c = style === 4 ? '#81b9ff' : col;
@@ -56,8 +56,12 @@ export function weapon(ctx, a, b, e, q) {
         line(ctx, X - dx / L * 27, Y - dy / L * 27, X, Y, '#e4f8ff', 2);
     }
     else {
-        for (let j of [-3, 3])
-            line(ctx, X - dx / L * 17 - dy / L * j, Y - dy / L * 17 + dx / L * j, X - dy / L * j, Y + dx / L * j, col, 1.7);
+        for (let j of [-2, 2]) {
+            const x1=X-dy/L*j, y1=Y+dx/L*j;
+            line(ctx,x1-dx/L*13,y1-dy/L*13,x1,y1,col+'55',4);
+            line(ctx,x1-dx/L*10,y1-dy/L*10,x1,y1,col,1.6);
+            line(ctx,x1-dx/L*4,y1-dy/L*4,x1,y1,'#ffffff',.7);
+        }
     }
     ctx.restore();
 }
@@ -69,14 +73,14 @@ export function destruction(ctx, a, q, quality) {
     ctx.globalAlpha = 1 - q;
     glow(ctx, a.x, a.y, (16 + q * 28) * size, '#ff8d5277');
     glow(ctx, a.x, a.y, Math.max(2, 14 * (1 - q)) * size, '#fff1bf');
-    for (let j = 0; j < (a.type === 'dread' ? 3 : 1); j++) {
-        let p = clamp(q * 1.6 - j * .25);
-        if (p === 0)
-            continue;
-        ctx.strokeStyle = '#ffca86';
-        ctx.beginPath();
-        ctx.arc(a.x + j * 4, a.y - j * 3, (3 + p * 30) * size, 0, T);
-        ctx.stroke();
+    // Expanding turbulent fireball: separate hot cores and cooling debris, no wireframe rings.
+    for (let j = 0; j < (quality === 'high' ? 14 : 6); j++) {
+        const ang = rnd(j + 112) * T;
+        const radius = (5 + rnd(j + 75) * 15) * q * size;
+        const x = a.x + Math.cos(ang) * radius, y = a.y + Math.sin(ang) * radius;
+        const extent = (5 + rnd(j + 20) * 9 + q*6)*size;
+        glow(ctx,x,y,extent, q < .40 ? '#ffcf8ca0' : '#d44b2688');
+        if (q < .55) glow(ctx,x,y,extent*.43,'#fff0c4aa');
     }
     for (let j = 0; j < (quality === 'high' ? 22 : 8); j++) {
         let ang = rnd(j + 9) * T;
