@@ -1,4 +1,4 @@
-# Aether Frontier — web source (V9.3)
+# Aether Frontier — web source (V9.4.3)
 
 A mobile-first interface redesign of the modular V8.6.1 browser game. Five independent screens, a fixed bottom navigation dock, compact resource HUD, shipyard cards, sector map and adjustable damage labels. Combat continues while management screens are open; the canvas renderer skips hidden combat screens. No Android project, framework, package installation, or external assets are required. The existing V8.6 save key (`aether-frontier-v1`) and version 7 save schema are retained. Saves are local to the browser origin; moving to another origin or opening a different file may not carry over an existing save.
 
@@ -79,3 +79,18 @@ V9.3 verification: all four engine regression tests passed. All 12 SVGs loaded i
 
 ## V9.3.1 battlefield sizing fix
 The inline battlefield now uses the full card width at its native 3:2 aspect ratio. Removed the desktop-only 440px height cap, which constrained the canvas and left unused horizontal space. Fullscreen keeps aspect-ratio-preserving containment rather than stretching ships. No simulation, asset, or save format changes.
+
+## V9.4 combat art update
+- Twelve original shaded, textured 832 × 512 transparent WebP hull sprites. These are stylized procedural raster artworks, not photorealistic 3D model renders. Previous SVGs remain unused for compatibility with patch installs.
+- Six locally hosted 1440 × 960 space environment textures with layered nebula dust, lit planets, orbital structures and an accretion disk.
+- New luminous exhaust, softer shield fields, hot projectile cores and turbulent fireballs. Removed artificial wireframe shield circles, polygon asteroid overlays and excessive motion trails.
+- Same engine, simulation, save schema and full-width battlefield layout. The portable build embeds all new WebP assets.
+
+## V9.4.1 interceptor artwork
+The supplied 1774 × 887 transparent WebP is copied unchanged to `assets/ships/allied-interceptor.webp`. Allied fighters use it in combat and the shipyard. The renderer preserves its aspect ratio, centers the hull independently of its exhaust, and skips procedural exhaust for this sprite because the artwork includes engine plumes. Hostile and corrupted fighters and all other ship types remain unchanged. No simulation or save changes.
+
+## V9.4.2 frigate artwork
+The generated 1774 × 887 RGBA frigate artwork is stored as lossless WebP in `assets/ships/allied-frigate-hd.webp`. It is used by allied frigates in combat and the shipyard, preserving the native aspect ratio and approximately the prior hull footprint. The artwork includes engine plumes and cannons, so procedural exhaust and turret overlays are skipped for this sprite only. Other ship artwork, movement, weapon effects, simulation and saves are unchanged.
+
+## V9.4.3 dreadnought artwork
+The generated 2172 × 724 RGBA dreadnought artwork is stored as lossless WebP in `assets/ships/allied-dread-hd.webp`. Allied dreadnoughts use this artwork in the battlefield and shipyard, preserving the 3:1 aspect ratio and centering the solid hull. Baked engines and cannons replace the procedural exhaust and turret overlays for this sprite only. Other ship assets, simulation, weapon effects and save format are unchanged.

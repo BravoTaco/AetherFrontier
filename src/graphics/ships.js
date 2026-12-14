@@ -1,4 +1,4 @@
-// HD vector sprites with animated engines, turrets and damage effects.
+// Textured raster sprites with animated engines, turrets and damage effects.
 import { poly, glow, line } from './primitives.js';
 import { SHIP_SPRITE_URLS } from './ship-assets.js';
 const hulls = { flagship: [[30, 0], [12, -8], [-5, -11], [-24, -23], [-21, -7], [-31, -5], [-31, 5], [-21, 7], [-24, 23], [-5, 11], [12, 8]], fighter: [[23, 0], [4, -6], [-15, -18], [-12, -5], [-21, -3], [-21, 3], [-12, 5], [-15, 18], [4, 6]], frigate: [[33, 0], [22, -9], [3, -11], [-12, -19], [-26, -19], [-22, -9], [-32, -7], [-32, 7], [-22, 9], [-26, 19], [-12, 19], [3, 11], [22, 9]], dread: [[42, 0], [29, -13], [10, -16], [-10, -25], [-32, -22], [-30, -12], [-42, -9], [-42, 9], [-30, 12], [-32, 22], [-10, 25], [10, 16], [29, 13]] };
@@ -88,21 +88,45 @@ export function ship(c, u, t, enemy = false, quality = 'high', region = -1) {
     c.translate(u.x, u.y);
     c.rotate(u.angle || 0);
     c.scale(u.k, u.k);
-    // Live exhaust is drawn underneath each static hull; the baked sprite contains only the nozzle glow.
-    for (const [x, y, radius] of spriteEngines[type]) {
+    // Custom allied artwork includes its own exhaust and fixed weapon barrels.
+    const interceptorArtwork = faction === "allied" && type === "fighter";
+    const frigateArtwork = faction === "allied" && type === "frigate";
+    const dreadArtwork = faction === "allied" && type === "dread";
+    const integratedArtwork = interceptorArtwork || frigateArtwork || dreadArtwork;
+    // Other ships use separately animated exhaust.
+    for (const [x, y, radius] of (integratedArtwork ? [] : spriteEngines[type])) {
         const length = (quality === 'calm' ? 9 : 15 + 6 * Math.sin(t * 15 + y + u.x)) * (radius / 2.7);
-        const gradient = c.createLinearGradient(x - length, y, x + 1, y);
-        gradient.addColorStop(0, 'transparent');
-        gradient.addColorStop(.55, color + '55');
-        gradient.addColorStop(.85, color);
-        gradient.addColorStop(1, '#ffffff');
-        poly(c, [[x+1,y-radius*.7],[x-length,y],[x+1,y+radius*.7]], gradient);
+        c.save(); c.translate(x, y); c.scale(1, radius / 2.7);
+        const plume = c.createLinearGradient(-length * 1.65, 0, 1, 0);
+        plume.addColorStop(0, 'transparent'); plume.addColorStop(.42, color + '22');
+        plume.addColorStop(.75, color + 'aa'); plume.addColorStop(.95, '#f4ffff'); plume.addColorStop(1, '#ffffff');
+        c.fillStyle = plume;
+        c.beginPath(); c.moveTo(1,-1.65); c.bezierCurveTo(-length*.5,-2.9,-length*1.15,-.75,-length*1.65,0); c.bezierCurveTo(-length*1.15,.75,-length*.5,2.9,1,1.65); c.closePath(); c.fill();
+        glow(c, -1, 0, 4.5, color + '77'); c.restore();
     }
     c.imageSmoothingEnabled = true;
     c.imageSmoothingQuality = 'high';
-    c.drawImage(sprite, -52, -32, 104, 64);
+    if (interceptorArtwork) {
+        // Preserve the 2:1 image ratio and center the solid hull, not the exhaust.
+        // Hull runs roughly from x=228 to x=1697 in the original 1774px image.
+        const width = 56.8;
+        const height = width * sprite.naturalHeight / sprite.naturalWidth;
+        c.drawImage(sprite, -30.8, -height / 2, width, height);
+    } else if (frigateArtwork) {
+        // Match the previous frigate hull footprint, excluding baked engine plumes.
+        const width = 78.8;
+        const height = width * sprite.naturalHeight / sprite.naturalWidth;
+        c.drawImage(sprite, -42.6, -height / 2, width, height);
+    } else if (dreadArtwork) {
+        // Preserve the 3:1 artwork ratio and center the solid hull, not the baked exhaust.
+        const width = 96;
+        const height = width * sprite.naturalHeight / sprite.naturalWidth;
+        c.drawImage(sprite, -51.1, -height / 2, width, height);
+    } else {
+        c.drawImage(sprite, -52, -32, 104, 64);
+    }
     // Rotate weapon barrels independently of the ship hull, as before.
-    if (type === 'dread' || type === 'frigate') {
+    if (!integratedArtwork && (type === 'dread' || type === 'frigate')) {
         for (const y of [-10, 10]) {
             c.save();
             c.translate(-7, y);
