@@ -6,7 +6,7 @@ import { foe, VICTORY_MS } from '../config.js';
 import { W, H, T, clamp, mix, rnd } from './math.js';
 import { glow, line, poly } from './primitives.js';
 import { position } from './movement.js';
-import { ship, preloadShipSprites } from './ships.js?v=9.4.4';
+import { ship, preloadShipSprites } from './ships.js?v=9.4.5';
 import { weapon, destruction } from './effects.js';
 import { background, stars } from './background.js';
 const cv = $('battlefield');

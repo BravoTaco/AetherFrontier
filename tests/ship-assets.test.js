@@ -13,3 +13,8 @@ test('all factions reference included HD combat sprites', () => {
         }
     }
 });
+
+test('player flagship uses the included V9.4.5 artwork', () => {
+    assert.equal(SHIP_SPRITE_URLS.allied.flagship, "assets/ships/allied-flagship-v945.webp");
+    assert.ok(existsSync(new URL("../" + SHIP_SPRITE_URLS.allied.flagship, import.meta.url)));
+});

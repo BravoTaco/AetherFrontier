@@ -2,7 +2,7 @@
 export const SHIP_SPRITE_URLS = {
     "allied": {
         "fighter": "assets/ships/allied-fighter-v944.webp",
-        "flagship": "assets/ships/allied-flagship.webp",
+        "flagship": "assets/ships/allied-flagship-v945.webp",
         "frigate": "assets/ships/allied-frigate-v944.webp",
         "dread": "assets/ships/allied-dread-v944.webp"
     },

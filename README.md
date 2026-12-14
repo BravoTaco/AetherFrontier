@@ -1,4 +1,4 @@
-# Aether Frontier — web source (V9.4.4)
+# Aether Frontier — web source (V9.4.5)
 
 A mobile-first interface redesign of the modular V8.6.1 browser game. Five independent screens, a fixed bottom navigation dock, compact resource HUD, shipyard cards, sector map and adjustable damage labels. Combat continues while management screens are open; the canvas renderer skips hidden combat screens. No Android project, framework, package installation, or external assets are required. The existing V8.6 save key (`aether-frontier-v1`) and version 7 save schema are retained. Saves are local to the browser origin; moving to another origin or opening a different file may not carry over an existing save.
 
@@ -97,3 +97,6 @@ The generated 2172 × 724 RGBA dreadnought artwork is stored as lossless WebP in
 
 ## V9.4.4 cumulative sprite correction
 All three combat ship classes (Interceptor, Frigate, Dreadnought) now use their approved HD hulls for allied, hostile and corrupted fleets. Enemy variants are color-graded versions of the same hulls, not new designs. New versioned sprite filenames and module URLs prevent older cached modules/assets from being reused. The flagship remains unchanged. The complete ZIP includes every asset needed for a clean deployment; extract over the existing repository, preserving `.git`. No simulation or save schema changes.
+
+## V9.4.5 player flagship artwork
+The approved 1774 × 887 RGBA flagship illustration is stored as lossless WebP at `assets/ships/allied-flagship-v945.webp`. The allied flagship uses this art with its native 2:1 aspect ratio and centered hull. Baked engine plumes replace the separate procedural exhaust for the allied flagship only. Existing Interceptor, Frigate and Dreadnought assets for every faction are retained from V9.4.4. Hostile/corrupted flagship fallback assets remain unchanged; the current enemy roster does not deploy flagships. No simulation, movement, balance or save changes. Versioned module URLs force the updated sprite mapping to load.
