@@ -1,0 +1,43 @@
+// Fleet power, individual ship stats, squadron grouping and fleet construction.
+import { s } from './state.js';
+import { classes, foe, enemyPlan } from './config.js';
+export const basePower = () => 10 + s.fighter * 12 + s.frigate * 45 + s.dread * 180;
+export const power = () => Math.floor(basePower() * 1.12 ** s.research);
+export const recommended = () => {
+    let i = s.highest + 1;
+    while (i < 200 && foe(i + 1).power <= power())
+        i++;
+    return i;
+};
+export const level = () => 1 + Math.floor(Math.sqrt(s.xp / 30));
+export function unit(type, weight, index, enemy, mult = 1) {
+    let k = classes[type];
+    let p = k.p * weight * mult;
+    return { id: (enemy ? 'E' : 'A') + index, type, weight, p, maxHp: p * k.h / 10, hp: p * k.h / 10, maxShield: p * k.sh / 10, shield: p * k.sh / 10, damage: p * k.damage / 10 * k.cd, cd: k.cd * 1000, next: 0, hit: 0, dead: 0, crit: false };
+}
+export function group(count, limit) {
+    let n = Math.min(count, limit);
+    return Array.from({ length: n }, (_, i) => Math.floor(count / n) + (i < count % n ? 1 : 0));
+}
+export function normalizeFleet(units, p) {
+    let hp = units.reduce((n, u) => n + u.maxHp + u.maxShield, 0);
+    let dps = units.reduce((n, u) => n + u.damage / (u.cd / 1000), 0);
+    for (let u of units) {
+        let h = p * 1.2 / hp;
+        u.maxHp *= h;
+        u.hp = u.maxHp;
+        u.maxShield *= h;
+        u.shield = u.maxShield;
+        u.damage *= p * .10 / dps;
+    }
+}
+export function hostileFleet(i, ep) {
+    let enemies = [];
+    for (let [type, count, share] of enemyPlan(i).rows)
+        for (let j = 0; j < count; j++)
+            enemies.push(unit(type, 1, enemies.length, true, ep * share / count / classes[type].p));
+    return enemies;
+}
+export const alive = arr => arr.filter(u => u.hp > 1e-8);
+export const total = (arr, key) => arr.reduce((n, u) => n + u[key], 0);
+export const health = arr => (total(arr, 'hp') + total(arr, 'shield')) / Math.max(.001, total(arr, 'maxHp') + total(arr, 'maxShield'));

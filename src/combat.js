@@ -1,0 +1,152 @@
+// Battle lifecycle, targeting, projectile scheduling and damage resolution.
+import { s } from './state.js';
+import { STEP, MIN_BATTLE, MAX_BATTLE, VICTORY_MS, foe } from './config.js';
+import { unit, group, hostileFleet, normalizeFleet, power, alive, total, health } from './fleet.js';
+import { fmt, say } from './dom.js';
+export function startBattle(at, challenge = false, target = null) {
+    let i = challenge ? (Number.isInteger(target) ? target : s.highest + 1) : s.sector;
+    let boss = (i + 1) % 5 === 0;
+    let mult = 1.12 ** s.research;
+    let allies = [unit('flagship', 1, 0, false, mult)];
+    for (let [key, type, limit] of [['fighter', 'fighter', 14], ['frigate', 'frigate', 10], ['dread', 'dread', 6]])
+        for (let w of group(s[key], limit))
+            allies.push(unit(type, w, allies.length, false, mult));
+    let ep = foe(i).power * (i === 0 ? .68 : 1);
+    let enemies = hostileFleet(i, ep);
+    normalizeFleet(allies, power());
+    normalizeFleet(enemies, ep);
+    for (let a of [...allies, ...enemies])
+        a.next = at + 1000 + (+a.id.slice(1) % 3) * 500;
+    s.mission = { i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
+}
+export function damage(m, a, b, amount, at, kind, splash = false) {
+    if (b.hp <= 0 || amount <= 0)
+        return;
+    let before = b.hp + b.shield;
+    let shield = Math.min(b.shield, amount);
+    b.shield -= shield;
+    b.hp = Math.max(0, b.hp - (amount - shield));
+    b.hit = at;
+    b.crit = kind === 'crit';
+    if (b.hp <= 1e-8) {
+        b.hp = 0;
+        b.shield = 0;
+        b.dead = at;
+        a.destroyed = (a.destroyed || 0) + b.weight;
+    }
+    let actual = Math.max(0, before - b.hp - b.shield);
+    a.dealt = (a.dealt || 0) + actual;
+    let hit = m.events.find(e => e.kind === 'impact' && e.b === b.id && e.at === at);
+    if (hit) {
+        hit.amount += actual;
+        hit.shield = hit.shield || shield > 0;
+        hit.crit = hit.crit || kind === 'crit';
+        hit.splash = hit.splash && splash;
+    }
+    else
+        m.events.push({ a: a.id, b: b.id, at, amount: actual, kind: 'impact', shield: shield > 0, crit: kind === 'crit', splash });
+}
+export function launch(m, a, b, d, at, kind, due = at + STEP) {
+    m.pending ??= [];
+    let shot = { a: a.id, b: b.id, at, due, amount: d, kind, shield: b.shield > 0, flight: true };
+    m.pending.push(shot);
+    m.events.push(shot);
+}
+export function resolveShots(m, at) {
+    let units = Object.fromEntries([...m.allies, ...m.enemies].map(u => [u.id, u]));
+    let due = (m.pending || []).filter(e => e.due <= at);
+    m.pending = (m.pending || []).filter(e => e.due > at);
+    for (let e of due) {
+        let a = units[e.a];
+        let b = units[e.b];
+        if (!a || !b)
+            continue;
+        let op = a.id[0] === 'A' ? m.enemies : m.allies;
+        let d = e.amount;
+        if (e.kind === 'barrage') {
+            damage(m, a, b, d, at, e.kind);
+            continue;
+        }
+        let primary = Math.min(d * .7, b.hp + b.shield);
+        damage(m, a, b, primary, at, e.kind);
+        let list = alive(op);
+        let pool = total(list, 'hp') + total(list, 'shield');
+        if (pool > 0)
+            for (let u of list)
+                damage(m, a, u, Math.min(u.hp + u.shield, (d - primary) * (u.hp + u.shield) / pool), at, e.kind, u !== b);
+    }
+}
+export function target(a, opponents, m) {
+    let list = alive(opponents);
+    if (!list.length)
+        return null;
+    let stance = a.id[0] === 'A' ? s.stance : 'heavy';
+    if (stance === 'focus')
+        return list.reduce((x, y) => x.hp + x.shield < y.hp + y.shield ? x : y);
+    if (stance === 'heavy')
+        return list.reduce((x, y) => x.p * (.45 + .55 * (x.hp / x.maxHp)) > y.p * (.45 + .55 * (y.hp / y.maxHp)) ? x : y);
+    return list[(+a.id.slice(1) + Math.floor((m.next - m.start) / 2500)) % list.length];
+}
+export function stepBattle(m, at) {
+    m.events = m.events.filter(e => e.at >= at - 1400);
+    if (m.result)
+        return;
+    resolveShots(m, at);
+    if (m.boss && m.phase === 1 && health(m.enemies) < .5) {
+        m.phase = 2;
+        m.events.push({ kind: 'phase', at });
+    }
+    let own = alive(m.allies).length;
+    let enemy = alive(m.enemies).length;
+    if (!enemy || !own || at - m.start >= MAX_BATTLE) {
+        m.result = !enemy && own ? 'win' : 'loss';
+        m.pending = [];
+        m.end = Math.max(at + (m.result === 'win' ? VICTORY_MS : 1000), m.start + MIN_BATTLE);
+        return;
+    }
+    for (let a of [...alive(m.allies), ...alive(m.enemies)]) {
+        if (at < a.next)
+            continue;
+        let friendly = a.id[0] === 'A';
+        let op = friendly ? m.enemies : m.allies;
+        let b = target(a, op, m);
+        if (!b)
+            continue;
+        let n = Math.floor((at - m.start) / 500) + (+a.id.slice(1)) * 7 + m.i * 3 + (friendly ? 0 : 5);
+        let crit = n % 11 === 0;
+        let d = a.damage * (crit ? 1.25 : 1) * (friendly && at < m.boostUntil ? 1.65 : 1) * (!friendly && m.phase === 2 ? 1.15 : 1) * (!friendly && at < m.braceUntil ? .55 : 1) * (.65 + .35 * a.hp / a.maxHp);
+        launch(m, a, b, d, at, crit ? 'crit' : a.type);
+        a.next = at + a.cd;
+    }
+}
+export function finish(m, at) {
+    let f = foe(m.i);
+    if (m.result === 'win') {
+        s.ore += f.ore;
+        s.aether += f.aether;
+        s.credits += f.credits;
+        s.xp += 30 + m.i * 10;
+        s.kills++;
+        if (!m.challenge)
+            s.battleSeconds = s.battleSeconds * .7 + (at - m.start) / 1000 * .3;
+        if (m.challenge) {
+            s.sector = m.i;
+            s.highest = Math.max(s.highest, m.i);
+            s.unlocked = s.highest;
+            say('CHALLENGE WON · Sector ' + (s.sector + 1) + ' unlocked. +' + fmt(f.ore) + ' ore · +' + fmt(f.aether) + ' Aether · +' + fmt(f.credits) + ' credits · +' + fmt(30 + m.i * 10) + ' XP');
+        }
+        else
+            say('Victory! +' + fmt(f.ore) + ' ore · +' + fmt(f.aether) + ' Aether · +' + fmt(f.credits) + ' credits · +' + fmt(30 + m.i * 10) + ' XP');
+    }
+    else {
+        s.losses++;
+        say(m.challenge ? 'Challenge failed. Fleet repaired; farming previous sector.' : 'Defeat. Fleet repaired; returning to safer sector.');
+        if (!m.challenge && s.sector > 0)
+            s.sector--;
+    }
+    let challenge = !!s.queued;
+    let target = Number.isInteger(s.challengeTarget) ? s.challengeTarget : s.highest + 1;
+    s.queued = false;
+    s.challengeTarget = null;
+    startBattle(at, challenge && target > s.highest, target);
+}

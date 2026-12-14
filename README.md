@@ -1,0 +1,73 @@
+# Aether Frontier — web source (V9.2)
+
+A mobile-first interface redesign of the modular V8.6.1 browser game. Five independent screens, a fixed bottom navigation dock, compact resource HUD, shipyard cards, sector map and adjustable damage labels. Combat continues while management screens are open; the canvas renderer skips hidden combat screens. No Android project, framework, package installation, or external assets are required. The existing V8.6 save key (`aether-frontier-v1`) and version 7 save schema are retained. Saves are local to the browser origin; moving to another origin or opening a different file may not carry over an existing save.
+
+## Run the editable web project
+
+Extract the entire ZIP into a folder and open that folder in your editor (for example, VS Code).
+
+From the project root, start a local static server:
+
+```sh
+python -m http.server 8000
+```
+
+On Windows, `py -m http.server 8000` also works if the Python launcher is installed. Open `http://localhost:8000` in a browser. On a phone connected to the same trusted local Wi-Fi, open `http://<PC-LAN-IP>:8000` (allow the server through your firewall on private networks only). Native ES modules require HTTP(S) in most browsers; opening the source `index.html` directly as a file is not recommended.
+
+Alternatively use any static web host. Serve `index.html`, `src/`, and `styles/` together, preserving relative paths. There is no backend.
+
+## Portable build
+
+`dist/aether-frontier.html` is a generated single-file edition. Open it in a compatible browser without a web server, or serve it over HTTP(S). This is for distribution, not editing.
+
+To rebuild after changing the source, install Node.js 18+ and run:
+
+```sh
+npm run build
+```
+
+No `npm install` is necessary. The small build script supports this project's named static imports. If you introduce default exports, import aliases, third-party dependencies or dynamic imports later, replace the build script with a full bundler.
+
+## Source map
+
+| File | Responsibility |
+|---|---|
+| `index.html` | Page structure and controls |
+| `styles/game.css` | Responsive styling |
+| `src/main.js` | Startup, game clock, autosave and lifecycle |
+| `src/config.js` | Costs, ship stats, enemy compositions, sector reward and timing constants |
+| `src/state.js` | Shared game state, save migration, persistence and reset |
+| `src/economy.js` | Purchases and stockpile-constrained resource production |
+| `src/fleet.js` | Power, levels, unit creation, formation limits and fleet normalization |
+| `src/combat.js` | Battle initialization, targeting, scheduled impacts, damage, victory and loot |
+| `src/abilities.js` | Commander abilities and cooldowns |
+| `src/simulation.js` | Combat/production timeline and offline catch-up |
+| `src/dom.js` | Shared DOM and number formatting helpers |
+| `src/ui.js` | Management panels, button bindings and tactical status |
+| `src/economy-ui.js` | Resource flow display and starvation warnings |
+| `src/graphics/math.js` | Canvas dimensions, interpolation and random helpers |
+| `src/graphics/primitives.js` | Shared drawing primitives |
+| `src/graphics/movement.js` | Fighter strafing, frigate advance, ship positions |
+| `src/graphics/ships.js` | Ship silhouettes, armor, turrets, engine visuals |
+| `src/graphics/effects.js` | Weapon animations and destruction |
+| `src/graphics/background.js` | Sector backgrounds and starfield |
+| `src/graphics/renderer.js` | Render loop, camera, impact display, HUD and ship inspection |
+| `tests/engine.test.js` | Automated engine regression tests |
+| `tools/build.mjs` | Portable HTML builder |
+
+## Development workflow
+
+Edit the relevant module, run the web server, refresh the page, and test. Use `npm test` to run the Node.js engine tests. Run `npm run build` only when you want the portable edition updated. The generated HTML must not become the source of truth.
+
+The game remains a shared mutable state architecture to minimize behavioral changes. Simulation has no dependency on the renderer; combat currently writes status messages through the DOM helper, which tests stub. Ship motion remains a presentation-layer behavior, as in V8.6. The renderer is independent of the gameplay clock, and projectiles apply damage when their scheduled impacts resolve.
+
+## Validation
+
+- All JavaScript modules pass Node syntax checks; the engine imports and runs in Node.
+- Four regression tests pass: production starvation, large-fleet power and formation count, impact scheduling, and repeated starter combat / loot.
+- The generated HTML was smoke-tested in Chromium at a 390 × 844 viewport, including all five navigation screens, manual mining, ship purchases, fullscreen controls and a populated Sector 30 fleet. Direct navigation to a local web server is blocked in the test environment, so native HTTP module loading and actual Android browser performance have not been independently verified.
+
+No intentional combat balance or economy changes were introduced in this refactor.
+
+## V9.2 mobile layout
+The standalone document owns vertical scrolling; the resource HUD sticks at the top and bottom navigation stays fixed. Landscape uses a shorter HUD/navigation. Swiping on the battlefield scrolls the page rather than inspecting a ship. The chat edition additionally uses compact pages to avoid nested scrolling.

@@ -1,0 +1,39 @@
+// Resource costs and production. No DOM or rendering dependencies.
+import { s } from './state.js';
+import { catalog } from './config.js';
+export const costs = k => catalog[k].slice(0, 3).map(n => Math.ceil(n * catalog[k][3] ** s[k]));
+export const can = c => s.ore + 1e-8 >= c[0] && s.aether + 1e-8 >= c[1] && s.credits + 1e-8 >= c[2];
+export function pay(c) {
+    s.ore -= c[0];
+    s.aether -= c[1];
+    s.credits -= c[2];
+}
+export function rates() {
+    let oreIn = s.drone * 2 * (1 + s.laser * .1);
+    let oreDemand = s.refineryOn ? s.refinery * 3 : 0;
+    let oreOut = s.ore > 1e-7 ? oreDemand : Math.min(oreDemand, oreIn);
+    let aeIn = oreOut / 3;
+    let aeDemand = s.tradeOn ? s.trade * .75 : 0;
+    let aeOut = s.aether > 1e-7 ? aeDemand : Math.min(aeDemand, aeIn);
+    return { oreIn, oreOut, oreDemand, aeIn, aeOut, aeDemand, crIn: aeOut * 6 };
+}
+export function produce(dt) {
+    for (let i = 0; i < 8 && dt > 1e-9; i++) {
+        let r = rates();
+        let o = r.oreIn - r.oreOut;
+        let a = r.aeIn - r.aeOut;
+        let t = dt;
+        if (o < 0)
+            t = Math.min(t, s.ore / -o);
+        if (a < 0)
+            t = Math.min(t, s.aether / -a);
+        s.ore = Math.max(0, s.ore + o * t);
+        s.aether = Math.max(0, s.aether + a * t);
+        s.credits += r.crIn * t;
+        dt -= t;
+        if (s.ore < 1e-7)
+            s.ore = 0;
+        if (s.aether < 1e-7)
+            s.aether = 0;
+    }
+}

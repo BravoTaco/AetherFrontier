@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+ <head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
+  <meta content="#080e17" name="theme-color"/>
+  <title>
+   Aether Frontier | Command
+  </title>
+  <link href="styles/game.css" rel="stylesheet"/>
+ </head>
+ <body>
+  <main class="game-shell">
+   <header class="topbar">
+    <div class="brand">
+     <div class="mark">
+      <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24">
+       <path d="m12 2 8 17-8-4-8 4zM12 7v8M2 9l3 4m17-4-3 4">
+       </path>
+      </svg>
+     </div>
+     <div>
+      <div class="eyebrow">
+       UNITECode / FLEET COMMAND
+      </div>
+      <h1>
+       Aether Frontier
+      </h1>
+     </div>
+    </div>
+    <div class="commander">
+     <b id="level">
+      LVL 1
+     </b>
+     <small id="rank">
+      0 XP
+     </small>
+    </div>
+   </header>
+   <div class="resources">
+    <div class="resource ore">
+     <span class="resource-label">
+      <span class="gem">
+       ◈
+      </span>
+      ORE
+     </span>
+     <b id="ore">
+      0
+     </b>
+     <span class="rate" id="oreRate">
+      0/s
+     </span>
+    </div>
+    <div class="resource aether">
+     <span class="resource-label">
+      <span class="gem">
+       ✦
+      </span>
+      AETHER
+     </span>
+     <b id="aether">
+      0
+     </b>
+     <span class="rate" id="aetherRate">
+      0/s
+     </span>
+    </div>
+    <div class="resource credits">
+     <span class="resource-label">
+      <span class="gem">
+       ⬡
+      </span>
+      CREDITS
+     </span>
+     <b id="credits">
+      0
+     </b>
+     <span class="rate" id="creditRate">
+      0/s
+     </span>
+    </div>
+   </div>
+   <div class="workspace">
+    <section class="screen" id="combat">
+     <div class="section-head">
+      <div>
+       <div class="eyebrow">
+        OPERATIONS / LIVE
+       </div>
+       <h2 id="sector">
+        Sector 1
+       </h2>
+      </div>
+      <div class="live-tag">
+       <i>
+       </i>
+       AUTO
+      </div>
+     </div>
+     <div class="battle-card">
+      <div class="scene tactical">
+       <canvas aria-label="Animated fleet and battle visualization" height="480" id="battlefield" width="720">
+       </canvas>
+       <div class="scene-mode" id="sceneMode">
+        AUTO COMBAT
+       </div>
+       <div class="battle-hud" hidden="" id="battleHud">
+        <div>
+         <span>
+          YOUR FLEET
+          <b id="hpOwn">
+           100%
+          </b>
+         </span>
+         <div class="health">
+          <i id="ownBar">
+          </i>
+         </div>
+        </div>
+        <div>
+         <span>
+          HOSTILE
+          <b id="hpEnemy">
+           100%
+          </b>
+         </span>
+         <div class="health enemy">
+          <i id="hostileBar">
+          </i>
+         </div>
+        </div>
+       </div>
+       <button class="exit-cinema" hidden="" id="exitCinema">
+        Exit view
+       </button>
+       <div class="inspect-float" hidden="" id="inspectFloat">
+       </div>
+      </div>
+      <div class="battle-foot">
+       <small id="environmentName">
+       </small>
+       <button aria-label="Expand battlefield" id="expandCinema">
+        ⛶ Expand
+       </button>
+      </div>
+     </div>
+     <div class="inspect" hidden="" id="shipInspect">
+     </div>
+     <div class="combat-summary">
+      <div>
+       <small>
+        YOUR FLEET
+       </small>
+       <strong id="fleetSummary">
+       </strong>
+      </div>
+      <div class="right">
+       <small>
+        DEPLOYMENT
+       </small>
+       <strong id="battleDetail">
+       </strong>
+      </div>
+     </div>
+     <div class="challenge-card">
+      <div class="eyebrow">
+       PUSH THE FRONTIER
+      </div>
+      <button class="primary" id="quickChallenge">
+       Challenge recommended sector
+      </button>
+      <button hidden="" id="quickNext">
+       Challenge next sector
+      </button>
+      <small id="skipInfo">
+      </small>
+     </div>
+     <div class="command-card">
+      <div class="row">
+       <span class="eyebrow">
+        COMMAND ABILITIES
+       </span>
+       <select aria-label="Target priority" id="stance">
+        <option value="balanced">
+         Balanced
+        </option>
+        <option value="focus">
+         Focus weak
+        </option>
+        <option value="heavy">
+         Target heavy
+        </option>
+       </select>
+      </div>
+      <div class="ability-grid">
+       <button id="boost">
+        Overcharge
+       </button>
+       <button id="brace">
+        Shield pulse
+       </button>
+       <button id="barrage">
+        Barrage
+       </button>
+      </div>
+     </div>
+     <details class="detail-card">
+      <summary>
+       Hostile intelligence
+      </summary>
+      <div id="hostileIntel">
+      </div>
+     </details>
+    </section>
+    <section class="screen" hidden="" id="industry">
+     <div class="section-head">
+      <div>
+       <div class="eyebrow">
+        LOGISTICS / PRODUCTION
+       </div>
+       <h2>
+        Industry
+       </h2>
+      </div>
+     </div>
+     <div class="card">
+      <h3>
+       Manual operations
+      </h3>
+      <div class="actions">
+       <button id="mine">
+        Mine
+       </button>
+       <button id="refine">
+        Refine 10 ore
+       </button>
+       <button id="sell">
+        Sell 5 aether
+       </button>
+      </div>
+     </div>
+     <div class="card economy">
+      <div class="row">
+       <h3>
+        Resource flow
+       </h3>
+       <small>
+        PER SECOND
+       </small>
+      </div>
+      <table>
+       <thead>
+        <tr>
+         <th>
+          Resource
+         </th>
+         <th>
+          Produced
+         </th>
+         <th>
+          Used
+         </th>
+         <th>
+          Net
+         </th>
+        </tr>
+       </thead>
+       <tbody>
+        <tr>
+         <td>
+          Ore
+         </td>
+         <td id="oreIn">
+         </td>
+         <td id="oreOut">
+         </td>
+         <td id="oreNet">
+         </td>
+        </tr>
+        <tr>
+         <td>
+          Aether
+         </td>
+         <td id="aeIn">
+         </td>
+         <td id="aeOut">
+         </td>
+         <td id="aeNet">
+         </td>
+        </tr>
+        <tr>
+         <td>
+          Credits
+         </td>
+         <td id="crIn">
+         </td>
+         <td id="crOut">
+         </td>
+         <td id="crNet">
+         </td>
+        </tr>
+       </tbody>
+      </table>
+      <div class="flow-summary">
+       <small>
+        Combat avg / sec
+       </small>
+       <b id="combatAvg">
+       </b>
+       <small>
+        Total avg / sec
+       </small>
+       <b id="totalAvg">
+       </b>
+      </div>
+      <small>
+       Combat loot arrives in bursts; average rates are estimates.
+      </small>
+      <div class="eco-controls">
+       <button aria-pressed="true" id="refineryToggle">
+        Refineries: ON
+       </button>
+       <button aria-pressed="true" id="tradeToggle">
+        Trade beacons: ON
+       </button>
+      </div>
+      <span class="eco-warning" id="oreWarning">
+      </span>
+      <span class="eco-warning" id="aeWarning">
+      </span>
+     </div>
+     <h3 class="list-heading">
+      Industrial upgrades
+     </h3>
+     <div class="upgrade-list">
+      <article class="upgrade">
+       <div class="upgrade-symbol">
+        ⛏
+       </div>
+       <div class="upgrade-copy">
+        <strong>
+         Mining drone
+         <span class="quantity" id="dCount">
+         </span>
+        </strong>
+        <small>
+         +2 ore/sec per drone
+        </small>
+       </div>
+       <button data-buy="drone">
+       </button>
+      </article>
+      <article class="upgrade">
+       <div class="upgrade-symbol">
+        ✦
+       </div>
+       <div class="upgrade-copy">
+        <strong>
+         Refinery
+         <span class="quantity" id="rCount">
+         </span>
+        </strong>
+        <small>
+         3 ore/sec → 1 aether/sec
+        </small>
+       </div>
+       <button data-buy="refinery">
+       </button>
+      </article>
+      <article class="upgrade">
+       <div class="upgrade-symbol">
+        ⬡
+       </div>
+       <div class="upgrade-copy">
+        <strong>
+         Trade beacon
+         <span class="quantity" id="tCount">
+         </span>
+        </strong>
+        <small>
+         0.75 aether/sec → 4.5 credits/sec
+        </small>
+       </div>
+       <button data-buy="trade">
+       </button>
+      </article>
+      <article class="upgrade">
+       <div class="upgrade-symbol">
+        ⌁
+       </div>
+       <div class="upgrade-copy">
+        <strong>
+         Mining laser
+         <span class="quantity" id="lCount">
+         </span>
+        </strong>
+        <small>
+         +3 ore/tap · +10% drone output
+        </small>
+       </div>
+       <button data-buy="laser">
+       </button>
+      </article>
+     </div>
+    </section>
+    <section class="screen" hidden="" id="fleet">
+     <div class="section-head">
+      <div>
+       <div class="eyebrow">
+        ENGINEERING / CONSTRUCTION
+       </div>
+       <h2>
+        Shipyard
+       </h2>
+      </div>
+     </div>
+     <div class="power-card">
+      <div class="eyebrow">
+       TOTAL FLEET POWER
+      </div>
+      <b id="power">
+       10
+      </b>
+      <small id="visualCount">
+      </small>
+     </div>
+     <h3 class="list-heading">
+      Fleet construction
+     </h3>
+     <div class="ship-list">
+      <article class="ship-upgrade">
+       <div class="ship-visual">
+        <canvas aria-hidden="true" data-ship="fighter" height="88" width="112">
+        </canvas>
+        <span class="quantity" id="fCount">
+        </span>
+       </div>
+       <div class="ship-copy">
+        <small class="eyebrow">
+         STRIKE CRAFT
+        </small>
+        <h3>
+         Interceptor
+        </h3>
+        <small>
+         +12 power · Fast strafing
+        </small>
+       </div>
+       <button data-buy="fighter">
+       </button>
+      </article>
+      <article class="ship-upgrade">
+       <div class="ship-visual">
+        <canvas aria-hidden="true" data-ship="frigate" height="88" width="112">
+        </canvas>
+        <span class="quantity" id="gCount">
+        </span>
+       </div>
+       <div class="ship-copy">
+        <small class="eyebrow">
+         ASSAULT VESSEL
+        </small>
+        <h3>
+         Frigate
+        </h3>
+        <small>
+         +45 power · Mobile assault
+        </small>
+       </div>
+       <button data-buy="frigate">
+       </button>
+      </article>
+      <article class="ship-upgrade">
+       <div class="ship-visual">
+        <canvas aria-hidden="true" data-ship="dread" height="88" width="112">
+        </canvas>
+        <span class="quantity" id="hCount">
+        </span>
+       </div>
+       <div class="ship-copy">
+        <small class="eyebrow">
+         CAPITAL SHIP
+        </small>
+        <h3>
+         Dreadnought
+        </h3>
+        <small>
+         +180 power · Heavy beams
+        </small>
+       </div>
+       <button data-buy="dread">
+       </button>
+      </article>
+     </div>
+     <h3 class="list-heading">
+      Research
+     </h3>
+     <article class="upgrade">
+      <div class="upgrade-symbol">
+       ⌬
+      </div>
+      <div class="upgrade-copy">
+       <strong>
+        Fleet research
+        <span class="quantity" id="researchCount">
+        </span>
+       </strong>
+       <small>
+        +12% compounded fleet power
+       </small>
+       <small id="researchGain">
+       </small>
+      </div>
+      <button data-buy="research">
+      </button>
+     </article>
+     <small class="note">
+      New ships deploy next battle. Extra ships join squadrons. Repairs are automatic.
+     </small>
+    </section>
+    <section class="screen" hidden="" id="mission">
+     <div class="section-head">
+      <div>
+       <div class="eyebrow">
+        NAVIGATION / FRONTIER
+       </div>
+       <h2>
+        Sector map
+       </h2>
+      </div>
+     </div>
+     <div class="card">
+      <div class="eyebrow">
+       HIGHEST SECTOR UNLOCKED
+      </div>
+      <div class="sector-number" id="highestSector">
+       01
+      </div>
+      <div class="sector-map" id="sectorMap">
+      </div>
+      <div class="actions">
+       <button id="prev">
+        ‹ Farm lower sector
+       </button>
+       <button id="next">
+        Farm unlocked sector ›
+       </button>
+      </div>
+     </div>
+     <div class="card">
+      <div class="eyebrow">
+       CURRENT ENGAGEMENT
+      </div>
+      <h3 id="enemy">
+      </h3>
+      <small id="enemyPower">
+      </small>
+      <div class="bar">
+       <i id="missionBar">
+       </i>
+      </div>
+      <small id="reward">
+      </small>
+      <p class="note" id="missionNote">
+      </p>
+      <button class="primary" id="launch" style="width:100%;margin-top:12px">
+       Challenge recommended sector
+      </button>
+      <button id="launchNext" style="width:100%;margin-top:5px">
+       Challenge next sector
+      </button>
+     </div>
+     <small class="note">
+      Every fifth sector hosts a boss armada. Winning a challenge unlocks intervening sectors, but only the fought sector pays loot.
+     </small>
+    </section>
+    <section class="screen" hidden="" id="settings">
+     <div class="section-head">
+      <div>
+       <div class="eyebrow">
+        SYSTEM / PREFERENCES
+       </div>
+       <h2>
+        Settings
+       </h2>
+      </div>
+     </div>
+     <div class="card">
+      <h3>
+       Battlefield display
+      </h3>
+      <div class="setting">
+       <span>
+        Camera
+       </span>
+       <button id="cameraMode">
+        Camera: Auto
+       </button>
+      </div>
+      <div class="setting">
+       <span>
+        Effects quality
+       </span>
+       <select aria-label="Visual effects quality" id="fxQuality">
+        <option value="high">
+         FX: High
+        </option>
+        <option value="low">
+         FX: Low
+        </option>
+        <option value="calm">
+         FX: Calm
+        </option>
+       </select>
+      </div>
+      <div class="setting">
+       <span>
+        Damage numbers
+       </span>
+       <select aria-label="Damage numbers" id="damageLabels">
+        <option value="auto">
+         Smart
+        </option>
+        <option value="all">
+         All
+        </option>
+        <option value="off">
+         Off
+        </option>
+       </select>
+      </div>
+     </div>
+     <div class="card">
+      <h3>
+       Local progress
+      </h3>
+      <p class="note">
+       Automatic saving · up to 8 hours of offline progress. Progress is stored in this browser.
+      </p>
+      <small id="saveStatus">
+      </small>
+     </div>
+     <div class="card">
+      <h3>
+       Reset progress
+      </h3>
+      <p class="note">
+       Permanently erase your current fleet and resources.
+      </p>
+      <button id="reset">
+       Reset game
+      </button>
+     </div>
+     <small class="note">
+      Aether Frontier · V9.2 · Web edition
+     </small>
+    </section>
+   </div>
+   <div class="status" id="status" role="status">
+    Your fleet is fighting automatically.
+   </div>
+   <nav aria-label="Game navigation" class="nav">
+    <button aria-pressed="true" class="active" data-tab="combat">
+     <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24">
+      <path d="m3 3 7 7m4 4 7 7M21 3 3 21M3 3v5m0-5h5m13 0h-5m5 0v5M3 16v5h5m8 0h5v-5">
+      </path>
+     </svg>
+     <span>
+      Combat
+     </span>
+    </button>
+    <button aria-pressed="false" class="" data-tab="industry">
+     <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24">
+      <path d="M3 21V10l6 3V7l6 4V3h5l1 18zM7 17h2m4 0h2">
+      </path>
+     </svg>
+     <span>
+      Industry
+     </span>
+    </button>
+    <button aria-pressed="false" class="" data-tab="fleet">
+     <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24">
+      <path d="m12 2 8 17-8-4-8 4zM12 7v8M2 9l3 4m17-4-3 4">
+      </path>
+     </svg>
+     <span>
+      Shipyard
+     </span>
+    </button>
+    <button aria-pressed="false" class="" data-tab="mission">
+     <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24">
+      <circle cx="12" cy="12" r="8">
+      </circle>
+      <circle cx="12" cy="12" r="3">
+      </circle>
+      <path d="M12 1v5m0 12v5M1 12h5m12 0h5">
+      </path>
+     </svg>
+     <span>
+      Sectors
+     </span>
+    </button>
+    <button aria-pressed="false" class="" data-tab="settings">
+     <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24">
+      <circle cx="12" cy="12" r="3">
+      </circle>
+      <path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2">
+      </path>
+     </svg>
+     <span>
+      More
+     </span>
+    </button>
+   </nav>
+  </main>
+  <script src="src/main.js" type="module">
+  </script>
+ </body>
+</html>
