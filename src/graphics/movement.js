@@ -1,6 +1,6 @@
 // Seeded visual fighter routes and slower frigate approaches.
-import { classes } from '../config.js?v=9.5.2';
-import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.2';
+import { classes } from '../config.js?v=9.5.3';
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.3';
 let routeEpoch = null;
 let routeCache = new Map();
 function fighterRoute(age, i, e, formationX, formationY, epoch) {
@@ -84,6 +84,8 @@ export function position(u, m, t, quality) {
     let d = e ? -1 : 1;
     let fast = u.type === 'fighter';
     let age = Math.max(0, t);
+    // Freeze every destroyed hull at its final position, including capital ships.
+    if (u.hp <= 0 && u.dead) age = Math.min(age, Math.max(0, (u.dead - m.start) / 1000));
     let w = age * (fast ? 1.4 : u.type === 'frigate' ? .8 : .32) + i * 2.1 + (e ? 1 : 0);
     let move = quality === 'calm' ? .15 : 1;
     let rows = arr.length > 8 ? Math.ceil(arr.length / 2) : arr.length;

@@ -1,15 +1,16 @@
 // Canvas rendering, camera, visual quality and ship inspection.
-import { s } from '../state.js?v=9.5.2';
-import { $, fmt } from '../dom.js?v=9.5.2';
-import { health } from '../fleet.js?v=9.5.2';
-import { foe, VICTORY_MS } from '../config.js?v=9.5.2';
-import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.2';
-import { glow, line, poly } from './primitives.js?v=9.5.2';
-import { position } from './movement.js?v=9.5.2';
-import { updateCombatHeadings } from './heading.js?v=9.5.2';
-import { ship, preloadShipSprites } from './ships.js?v=9.5.2';
-import { weapon, destruction } from './effects.js?v=9.5.2';
-import { background, stars } from './background.js?v=9.5.2';
+import { s } from '../state.js?v=9.5.3';
+import { $, fmt } from '../dom.js?v=9.5.3';
+import { health } from '../fleet.js?v=9.5.3';
+import { foe, VICTORY_MS } from '../config.js?v=9.5.3';
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.3';
+import { glow, line, poly } from './primitives.js?v=9.5.3';
+import { position } from './movement.js?v=9.5.3';
+import { updateCombatHeadings } from './heading.js?v=9.5.3';
+import { ship, preloadShipSprites } from './ships.js?v=9.5.3';
+import { weapon } from './effects.js?v=9.5.3';
+import { destruction, preloadExplosion } from './explosions.js?v=9.5.3';
+import { background, stars } from './background.js?v=9.5.3';
 const cv = $('battlefield');
 const ctx = cv.getContext('2d');
 cv.width = W * 2;
@@ -129,7 +130,7 @@ function frame(ms) {
     }
     for (let a of positions) {
         if (a.hp <= 0) {
-            destruction(ctx, a, (wall - a.dead) / (a.type === 'dread' ? 1750 : 1100), quality);
+            if (a.dead) destruction(ctx, a, wall - a.dead, quality, region);
             continue;
         }
         ship(ctx, a, t, a.id[0] === 'E', quality, region);
@@ -199,7 +200,7 @@ function frame(ms) {
         ctx.textAlign = 'center';
         ctx.fillText('FLEET RETREAT', W / 2, 154);
     }
-    else if (m.result === 'win' && wall >= m.end - VICTORY_MS && wall < m.end) {
+    else if (m.result === 'win' && wall >= m.end - VICTORY_MS && wall < m.end && !positions.some(u => u.hp <= 0 && u.dead && wall - u.dead < 300)) {
         let i = m.i;
         let f = foe(i);
         ctx.fillStyle = '#081523ee';
@@ -236,6 +237,7 @@ function frame(ms) {
     }
 }
 export function startRenderer() {
+    preloadExplosion();
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduce)
         quality = 'calm';

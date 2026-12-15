@@ -117,3 +117,9 @@ The player flagship now uses the same renderer-only heading history, shortest-an
 ## V9.5.2 — Research power feedback
 
 Every credit-research card previews the exact current and next fleet rating using the real `powerAt` calculation with a hypothetical rank map, without mutating saved state. Successful purchases display a local rank-up receipt with the actual before/after rating and gain, and a brief cyan highlight. The Research screen shows the full current rating and the last purchase for this session. Zero integer gains, unowned ship classes, maximum ranks, and commander-only benefits are explicitly distinguished. No costs, research multipliers, save schema, combat mechanics, or art have changed.
+
+## V9.5.3 — Destruction VFX
+
+- Shared 24-frame, 192px/frame transparent fireball atlas, with staged ship-class-specific detonations, faction reactor flashes, sparks and rotating metallic debris.
+- Existing High, Low and Calm settings control particle counts and secondary blasts. No combat or economy changes. Death positions now remain fixed for all classes; the victory overlay leaves the first 300 ms of recent destruction visible when possible, with unchanged reward timing.
+- Optional `tools/generate-explosion.py` recreates the atlas using NumPy, SciPy and Pillow; these are authoring dependencies only. The game still requires no runtime dependencies.

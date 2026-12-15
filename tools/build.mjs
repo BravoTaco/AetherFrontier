@@ -14,7 +14,7 @@ function visit(file) {
     for (const match of code.matchAll(imports)) visit(resolve(dirname(file), match[1].split('?')[0]));
     code = code.replace(imports, '').replace(/^export\s*\{[^}]+\};\s*$/gm, '').replace(/^export\s+(?=const |let |function )/gm, '');
     // Embed sprite files for the self-contained distribution.
-    code = code.replace(/"(assets\/(?:ships|environments)\/[a-z0-9-]+\.webp)"/g, (_, asset) =>
+    code = code.replace(/"(assets\/(?:ships|environments|effects)\/[a-z0-9-]+\.webp)"/g, (_, asset) =>
         JSON.stringify('data:image/webp;base64,' + readFileSync(resolve(root, asset)).toString('base64')));
     chunks.push(`// ===== ${relative(root, file)} =====\n${code}`);
 }

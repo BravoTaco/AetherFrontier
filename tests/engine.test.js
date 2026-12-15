@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { s, resetState } from '../src/state.js?v=9.5.2';
-import { produce, rates } from '../src/economy.js?v=9.5.2';
-import { startBattle, stepBattle, launch, resolveShots } from '../src/combat.js?v=9.5.2';
-import { power, health } from '../src/fleet.js?v=9.5.2';
-import { foe, STEP } from '../src/config.js?v=9.5.2';
-import { advance } from '../src/simulation.js?v=9.5.2';
+import { s, resetState } from '../src/state.js?v=9.5.3';
+import { produce, rates } from '../src/economy.js?v=9.5.3';
+import { startBattle, stepBattle, launch, resolveShots } from '../src/combat.js?v=9.5.3';
+import { power, health } from '../src/fleet.js?v=9.5.3';
+import { foe, STEP } from '../src/config.js?v=9.5.3';
+import { advance } from '../src/simulation.js?v=9.5.3';
 // The status display is the only DOM dependency in combat settlement.
 globalThis.document = { getElementById: () => ({ textContent: '' }) };
 const START = 100000;

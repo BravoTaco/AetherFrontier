@@ -1,6 +1,6 @@
-// Projectiles, impact flashes and class-specific destruction.
-import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.2';
-import { line, glow, poly } from './primitives.js?v=9.5.2';
+// Projectiles and weapon effects.
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.3';
+import { line, glow, poly } from './primitives.js?v=9.5.3';
 export function weapon(ctx, a, b, e, q) {
     let col = e.kind === 'barrage' ? '#ffd18a' : a.id[0] === 'A' ? '#65ffe3' : '#ff789f';
     let dx = b.x - a.x;
@@ -62,35 +62,6 @@ export function weapon(ctx, a, b, e, q) {
             line(ctx,x1-dx/L*10,y1-dy/L*10,x1,y1,col,1.6);
             line(ctx,x1-dx/L*4,y1-dy/L*4,x1,y1,'#ffffff',.7);
         }
-    }
-    ctx.restore();
-}
-export function destruction(ctx, a, q, quality) {
-    if (q < 0 || q > 1)
-        return;
-    let size = a.type === 'dread' ? 1.8 : a.type === 'frigate' ? 1.25 : .75;
-    ctx.save();
-    ctx.globalAlpha = 1 - q;
-    glow(ctx, a.x, a.y, (16 + q * 28) * size, '#ff8d5277');
-    glow(ctx, a.x, a.y, Math.max(2, 14 * (1 - q)) * size, '#fff1bf');
-    // Expanding turbulent fireball: separate hot cores and cooling debris, no wireframe rings.
-    for (let j = 0; j < (quality === 'high' ? 14 : 6); j++) {
-        const ang = rnd(j + 112) * T;
-        const radius = (5 + rnd(j + 75) * 15) * q * size;
-        const x = a.x + Math.cos(ang) * radius, y = a.y + Math.sin(ang) * radius;
-        const extent = (5 + rnd(j + 20) * 9 + q*6)*size;
-        glow(ctx,x,y,extent, q < .40 ? '#ffcf8ca0' : '#d44b2688');
-        if (q < .55) glow(ctx,x,y,extent*.43,'#fff0c4aa');
-    }
-    for (let j = 0; j < (quality === 'high' ? 22 : 8); j++) {
-        let ang = rnd(j + 9) * T;
-        let r = q * (14 + rnd(j + 42) * 40) * size;
-        ctx.save();
-        ctx.translate(a.x + Math.cos(ang) * r, a.y + Math.sin(ang) * r);
-        ctx.rotate(ang + q * 4);
-        ctx.fillStyle = j % 3 ? '#ffb279' : '#b8bec9';
-        ctx.fillRect(0, 0, j % 3 ? 2 : 5, 1.4);
-        ctx.restore();
     }
     ctx.restore();
 }
