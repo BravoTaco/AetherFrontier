@@ -1,7 +1,7 @@
 // Research screen: build cards once, update live prices and bonuses without replacing controls.
-import { s } from './state.js?v=9.5.0';
-import { $, fmt, say } from './dom.js?v=9.5.0';
-import { researchCatalog, techRank, techCost, buyTech, commandBuffs } from './research.js?v=9.5.0';
+import { s } from './state.js?v=9.5.1';
+import { $, fmt, say } from './dom.js?v=9.5.1';
+import { researchCatalog, techRank, techCost, buyTech, commandBuffs } from './research.js?v=9.5.1';
 const researchPercent = n => Number((n * 100).toFixed(1)) + '%';
 function techEffect(key, rank) {
     const def = researchCatalog[key];

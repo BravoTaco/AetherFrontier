@@ -1,9 +1,9 @@
 // Application entry point. Initialize saved state before starting the UI and clock.
-import { s, clock, loadGame, persistGame } from './state.js?v=9.5.0';
-import { $, say } from './dom.js?v=9.5.0';
-import { catchup } from './simulation.js?v=9.5.0';
-import { render, bindUI } from './ui.js?v=9.5.0';
-import { startRenderer } from './graphics/renderer.js?v=9.5.0';
+import { s, clock, loadGame, persistGame } from './state.js?v=9.5.1';
+import { $, say } from './dom.js?v=9.5.1';
+import { catchup } from './simulation.js?v=9.5.1';
+import { render, bindUI } from './ui.js?v=9.5.1';
+import { startRenderer } from './graphics/renderer.js?v=9.5.1';
 function save() {
     const ok = persistGame(clock.last);
     $('saveStatus').textContent = ok ? 'Progress saved on this device' : 'Storage unavailable · session only';

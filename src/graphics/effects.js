@@ -1,6 +1,6 @@
 // Projectiles, impact flashes and class-specific destruction.
-import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.0';
-import { line, glow, poly } from './primitives.js?v=9.5.0';
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.1';
+import { line, glow, poly } from './primitives.js?v=9.5.1';
 export function weapon(ctx, a, b, e, q) {
     let col = e.kind === 'barrage' ? '#ffd18a' : a.id[0] === 'A' ? '#65ffe3' : '#ff789f';
     let dx = b.x - a.x;

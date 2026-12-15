@@ -109,3 +109,7 @@ Frigates and dreadnoughts retain their displayed heading across frames and turn 
 The bottom navigation now includes Research. Nine permanent tracks spend credits only; costs increase by 65% per rank. Fleet engineering remains unchanged and uses its original resource costs. Research ranks are stored in the optional `tech` save object (existing saves start at zero). Fleet and ship buffs apply after combat normalization at the next engagement, while ability bonuses apply on the next activation; active cooldowns are unchanged. Fleet power is an equivalent rating based on the geometric mean of normalized damage and durability increases. Commander ability bonuses do not inflate the fleet rating. Combat continues while the research screen is open.
 
 Ship and fleet tracks cap at rank 100; commander tracks cap at rank 20. All current assets, offline progression and movement are retained.
+
+## V9.5.1 — Smooth flagship rotation
+
+The player flagship now uses the same renderer-only heading history, shortest-angle easing, and 65°/s maximum turn rate as the frigate. It tracks firing targets rather than incidental splash impacts, retains heading across rebuilt render positions, and respects the existing formation-facing arc. Dreadnoughts remain at 30°/s and interceptor strafing is unchanged. No research, assets, combat simulation, or save data changes. Module URLs are versioned together to avoid stale cached modules.

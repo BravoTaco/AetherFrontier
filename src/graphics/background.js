@@ -1,6 +1,6 @@
 // High-resolution, locally hosted environment textures; cached per sector.
-import { W, H, rnd } from './math.js?v=9.5.0';
-import { $ } from '../dom.js?v=9.5.0';
+import { W, H, rnd } from './math.js?v=9.5.1';
+import { $ } from '../dom.js?v=9.5.1';
 const environmentNames = ['Outer asteroid fields', 'Turquoise nebula', 'Abandoned orbital stations', 'Crimson corruption zone', 'Black hole frontier', 'Ancient alien territory'];
 const environmentUrls = ["assets/environments/sector-0.webp", "assets/environments/sector-1.webp", "assets/environments/sector-2.webp", "assets/environments/sector-3.webp", "assets/environments/sector-4.webp", "assets/environments/sector-5.webp"];
 const environmentImages = environmentUrls.map(url => { const img = new Image(); img.src = url; return img; });
