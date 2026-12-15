@@ -1389,7 +1389,7 @@ body { overflow-x: clip; touch-action: pan-y; }
       </button>
      </div>
      <small class="note">
-      Aether Frontier · V9.4.5 · Web edition
+      Aether Frontier · V9.4.6 · Web edition
      </small>
     </section>
    </div>
@@ -2255,6 +2255,49 @@ function position(u, m, t, quality) {
 }
 
 
+// ===== src/graphics/heading.js =====
+// Frame-rate independent, visual-only steering for heavy spacecraft.
+
+const TURN_PROFILES = {
+    frigate: { rate: 65 * Math.PI / 180, response: 5 },
+    dread: { rate: 30 * Math.PI / 180, response: 3 }
+};
+function angleDelta(from, to) {
+    return ((to - from + Math.PI) % T + T) % T - Math.PI;
+}
+function steerHeading(from, to, type, seconds) {
+    const profile = TURN_PROFILES[type];
+    if (!profile) return to;
+    const dt = clamp(seconds, 0, .1);
+    const delta = angleDelta(from, to);
+    const step = delta * -Math.expm1(-profile.response * dt);
+    return from + clamp(step, -profile.rate * dt, profile.rate * dt);
+}
+function updateCombatHeadings(positions, map, events, history, dt) {
+    // Only firing events represent aim; splash impacts are not target changes.
+    const shots = new Map();
+    for (const e of events) if (e.flight) shots.set(e.a, e);
+    for (const a of positions) {
+        const heavy = Boolean(TURN_PROFILES[a.type]);
+        const previous = history.get(a.id) ?? a.angle;
+        if (heavy) a.angle = previous;
+        if (a.hp <= 0) continue;
+        const shot = heavy ? shots.get(a.id) : [...events].reverse().find(e => e.a === a.id);
+        const b = (shot && (!heavy || map[shot.b]?.hp > 0) && map[shot.b]) ||
+            positions.find(v => v.id[0] !== a.id[0] && v.hp > 0);
+        if (b) {
+            const aim = Math.atan2(b.y - a.y, b.x - a.x);
+            // Preserve the formation-facing arc instead of making capital ships spin 180°.
+            const desired = (a.d < 0 ? Math.PI : 0) +
+                clamp(Math.atan2(b.y - a.y, Math.abs(b.x - a.x)), -.5, .5) * a.d;
+            if (!a.flanking) a.angle = heavy ? steerHeading(previous, desired, a.type, dt) : desired;
+            a.turret = heavy ? angleDelta(a.angle, aim) : aim - a.angle;
+        }
+        if (heavy) history.set(a.id, a.angle);
+    }
+}
+
+
 // ===== src/graphics/ship-assets.js =====
 // Static sprite URLs, relative to index.html; portable builds embed these files.
 const SHIP_SPRITE_URLS = {
@@ -2576,6 +2619,7 @@ const stars = Array.from({ length: 50 }, (_, i) => [rnd(i + 3) * W, rnd(i + 301)
 
 
 
+
 const cv = $('battlefield');
 const ctx = cv.getContext('2d');
 cv.width = W * 2;
@@ -2617,6 +2661,9 @@ function inspect() {
 let prev = 0;
 let missionStart = -1;
 let lastInspect = 0;
+// Renderer-only heading history; never included in saved combat state.
+const combatHeadings = new Map();
+let headingFrame = null;
 function frame(ms) {
     requestAnimationFrame(frame);
     if (ms - prev < (quality === 'high' ? 30 : 45))
@@ -2630,21 +2677,17 @@ function frame(ms) {
     if (m.start !== missionStart) {
         missionStart = m.start;
         selected = null;
+        combatHeadings.clear();
+        headingFrame = null;
     }
     region = background(m.i, region, bc);
     let age = (wall - m.start) / 1000;
     let t = age;
     positions = [...m.allies, ...m.enemies].map(u => position(u, m, t, quality));
     let map = Object.fromEntries(positions.map(u => [u.id, u]));
-    for (let a of positions) {
-        let shot = [...m.events].reverse().find(e => e.a === a.id);
-        let b = shot && map[shot.b] || positions.find(v => v.id[0] !== a.id[0] && v.hp > 0);
-        if (b) {
-            let angle = Math.atan2(b.y - a.y, b.x - a.x);
-            a.angle = a.flanking ? a.angle : angle * .0 + (a.d < 0 ? Math.PI : 0) + clamp(Math.atan2(b.y - a.y, Math.abs(b.x - a.x)), -.5, .5) * a.d;
-            a.turret = angle - a.angle;
-        }
-    }
+    const turnDt = headingFrame === null ? 0 : Math.min(.1, Math.max(0, (ms - headingFrame) / 1000));
+    headingFrame = ms;
+    updateCombatHeadings(positions, map, m.events, combatHeadings, turnDt);
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.drawImage(bg, 0, 0, W, H);
     for (let [x, y, a] of stars) {

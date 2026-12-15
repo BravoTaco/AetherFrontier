@@ -6,6 +6,7 @@ import { foe, VICTORY_MS } from '../config.js';
 import { W, H, T, clamp, mix, rnd } from './math.js';
 import { glow, line, poly } from './primitives.js';
 import { position } from './movement.js';
+import { updateCombatHeadings } from './heading.js';
 import { ship, preloadShipSprites } from './ships.js?v=9.4.5';
 import { weapon, destruction } from './effects.js';
 import { background, stars } from './background.js';
@@ -50,6 +51,9 @@ function inspect() {
 let prev = 0;
 let missionStart = -1;
 let lastInspect = 0;
+// Renderer-only heading history; never included in saved combat state.
+const combatHeadings = new Map();
+let headingFrame = null;
 function frame(ms) {
     requestAnimationFrame(frame);
     if (ms - prev < (quality === 'high' ? 30 : 45))
@@ -63,21 +67,17 @@ function frame(ms) {
     if (m.start !== missionStart) {
         missionStart = m.start;
         selected = null;
+        combatHeadings.clear();
+        headingFrame = null;
     }
     region = background(m.i, region, bc);
     let age = (wall - m.start) / 1000;
     let t = age;
     positions = [...m.allies, ...m.enemies].map(u => position(u, m, t, quality));
     let map = Object.fromEntries(positions.map(u => [u.id, u]));
-    for (let a of positions) {
-        let shot = [...m.events].reverse().find(e => e.a === a.id);
-        let b = shot && map[shot.b] || positions.find(v => v.id[0] !== a.id[0] && v.hp > 0);
-        if (b) {
-            let angle = Math.atan2(b.y - a.y, b.x - a.x);
-            a.angle = a.flanking ? a.angle : angle * .0 + (a.d < 0 ? Math.PI : 0) + clamp(Math.atan2(b.y - a.y, Math.abs(b.x - a.x)), -.5, .5) * a.d;
-            a.turret = angle - a.angle;
-        }
-    }
+    const turnDt = headingFrame === null ? 0 : Math.min(.1, Math.max(0, (ms - headingFrame) / 1000));
+    headingFrame = ms;
+    updateCombatHeadings(positions, map, m.events, combatHeadings, turnDt);
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.drawImage(bg, 0, 0, W, H);
     for (let [x, y, a] of stars) {
