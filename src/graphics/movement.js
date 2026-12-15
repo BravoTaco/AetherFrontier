@@ -1,8 +1,8 @@
-import { visualFormationLayout } from './visual-fleet.js?v=9.6.0';
+import { visualFormationLayout } from './visual-fleet.js?v=9.6.1';
 // Seeded visual fighter routes and slower frigate approaches.
-import { classes } from '../config.js?v=9.6.0';
-import { W, H, T, clamp, mix, rnd } from './math.js?v=9.6.0';
-import { arrivalPose } from './transit.js?v=9.6.0';
+import { classes } from '../config.js?v=9.6.1';
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.6.1';
+import { arrivalPose } from './transit.js?v=9.6.1';
 let routeEpoch = null;
 let routeCache = new Map();
 function fighterRoute(age, i, e, formationX, formationY, epoch) {

@@ -18,22 +18,38 @@ export function expandVisualMission(m) {
 }
 // Stable event identity is required for the renderer's cached projectile launch points.
 const visualFlightCache = new WeakMap();
+// Each heavy craft gets a repeatable sub-step launch offset. Rotate the order
+// between volleys, spread ships across three time bands, and retain a common
+// impact deadline so no bolt appears after its real damage event.
+export function visualLaunchTime(e, source, slot) {
+    if (!['frigate','dread'].includes(source?.type) || e.kind === 'barrage') return e.at;
+    const duration = e.due - e.at;
+    if (!(duration > 0)) return e.at;
+    const id = Number(source.id.slice(1));
+    const seed = (Math.imul(id+1, 2654435761) ^ Math.floor(e.at/500) ^ (source.id[0]==='E'?0x9e3779b9:0)) >>> 0;
+    const band = (slot + seed % VISUAL_MULTIPLIER) % VISUAL_MULTIPLIER;
+    const fraction = (band + ((seed >>> 8) % 997) / 997) / VISUAL_MULTIPLIER;
+    return e.at + Math.floor(duration * .64 * fraction);
+}
 export function expandVisualEvents(events,map) {
-    const flights=[],impacts=[];
+    const flights=[],primaryFlights=[],impacts=[];
     const replica=(id,slot)=>id&&(map[visualCraftId(id,slot)]?.id||id);
     for(const e of events) {
         if(e.flight) {
             const source=map[e.a];
-            if(!source||source.type==='flagship'||e.kind==='barrage')continue;
+            if(!source||source.type==='flagship'||e.kind==='barrage') {primaryFlights.push(e);continue;}
             let copies=visualFlightCache.get(e);
             if(!copies) {
-                copies=Array.from({length:VISUAL_MULTIPLIER-1},(_,i)=>{
-                    const slot=i+1;
-                    return {...e,a:replica(e.a,slot),b:replica(e.b,slot),visualOnly:true};
+                const heavy = ['frigate','dread'].includes(source.type);
+                copies=Array.from({length:VISUAL_MULTIPLIER},(_,slot)=>{
+                    if(slot===0 && !heavy) return e;
+                    return {...e,a:replica(e.a,slot),b:replica(e.b,slot),
+                        at:visualLaunchTime(e,source,slot),visualOnly:slot!==0};
                 });
                 visualFlightCache.set(e,copies);
             }
-            flights.push(...copies);
+            primaryFlights.push(copies[0]);
+            flights.push(...copies.slice(1));
         } else if(e.kind==='shieldRestore'||(e.kind==='impact'&&(!e.splash||e.shieldBroken))) {
             const target=map[e.b];
             if(!target||target.type==='flagship')continue;
@@ -43,7 +59,7 @@ export function expandVisualEvents(events,map) {
             }
         }
     }
-    return {flights,impacts};
+    return {primaryFlights,flights,impacts};
 }
 // Spread dense squadrons into several staggered columns rather than piling hulls
 // on top of each other. The single flagship remains deliberately prominent.

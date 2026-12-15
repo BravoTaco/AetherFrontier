@@ -1,14 +1,14 @@
-import { visualFleetCount } from './graphics/visual-fleet.js?v=9.6.0';
+import { visualFleetCount } from './graphics/visual-fleet.js?v=9.6.1';
 // Main management interface and player input.
-import { s, clock, resetState } from './state.js?v=9.6.0';
-import { $, fmt, say } from './dom.js?v=9.6.0';
-import { foe, enemyPlan } from './config.js?v=9.6.0';
-import { power, powerAt, recommended, level, alive, health } from './fleet.js?v=9.6.0';
-import { costs, can, pay } from './economy.js?v=9.6.0';
-import { costText, renderEconomy } from './economy-ui.js?v=9.6.0';
-import { startBattle } from './combat.js?v=9.6.0';
-import { ability } from './abilities.js?v=9.6.0';
-import { bindResearch, renderResearch } from './research-ui.js?v=9.6.0';
+import { s, clock, resetState } from './state.js?v=9.6.1';
+import { $, fmt, say } from './dom.js?v=9.6.1';
+import { foe, enemyPlan } from './config.js?v=9.6.1';
+import { power, powerAt, recommended, level, alive, health } from './fleet.js?v=9.6.1';
+import { costs, can, pay } from './economy.js?v=9.6.1';
+import { costText, renderEconomy } from './economy-ui.js?v=9.6.1';
+import { startBattle } from './combat.js?v=9.6.1';
+import { ability } from './abilities.js?v=9.6.1';
+import { bindResearch, renderResearch } from './research-ui.js?v=9.6.1';
 export function render() {
     for (let k of ['ore', 'aether', 'credits'])
         $(k).textContent = fmt(s[k]);

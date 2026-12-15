@@ -1,20 +1,20 @@
 // Canvas rendering, camera, visual quality and ship inspection.
-import { s } from '../state.js?v=9.6.0';
-import { $, fmt } from '../dom.js?v=9.6.0';
-import { health } from '../fleet.js?v=9.6.0';
-import { foe, VICTORY_MS } from '../config.js?v=9.6.0';
-import { W, H, T, clamp, mix, rnd } from './math.js?v=9.6.0';
-import { glow, line, poly } from './primitives.js?v=9.6.0';
-import { expandVisualMission, expandVisualEvents } from './visual-fleet.js?v=9.6.0';
-import { position } from './movement.js?v=9.6.0';
-import { updateEngines, drawEngineTrails } from './engines.js?v=9.6.0';
-import { updateCombatHeadings } from './heading.js?v=9.6.0';
-import { ship, preloadShipSprites } from './ships.js?v=9.6.0';
-import { weapon, weaponImpact } from './effects.js?v=9.6.0';
-import { shieldField, shieldImpact, shieldRecharge, shieldVisualState } from './shields.js?v=9.6.0';
-import { destruction, preloadExplosion } from './explosions.js?v=9.6.0';
-import { departureWindow, departurePose, transitLabel, drawWarp } from './transit.js?v=9.6.0';
-import { background } from './background.js?v=9.6.0';
+import { s } from '../state.js?v=9.6.1';
+import { $, fmt } from '../dom.js?v=9.6.1';
+import { health } from '../fleet.js?v=9.6.1';
+import { foe, VICTORY_MS } from '../config.js?v=9.6.1';
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.6.1';
+import { glow, line, poly } from './primitives.js?v=9.6.1';
+import { expandVisualMission, expandVisualEvents } from './visual-fleet.js?v=9.6.1';
+import { position } from './movement.js?v=9.6.1';
+import { updateEngines, drawEngineTrails } from './engines.js?v=9.6.1';
+import { updateCombatHeadings } from './heading.js?v=9.6.1';
+import { ship, preloadShipSprites } from './ships.js?v=9.6.1';
+import { weapon, weaponImpact } from './effects.js?v=9.6.1';
+import { shieldField, shieldImpact, shieldRecharge, shieldVisualState } from './shields.js?v=9.6.1';
+import { destruction, preloadExplosion } from './explosions.js?v=9.6.1';
+import { departureWindow, departurePose, transitLabel, drawWarp } from './transit.js?v=9.6.1';
+import { background } from './background.js?v=9.6.1';
 const cv = $('battlefield');
 const ctx = cv.getContext('2d');
 cv.width = W * 2;
@@ -86,7 +86,7 @@ function frame(ms) {
     positions = [...visualMission.allies, ...visualMission.enemies].map(u => position(u, visualMission, u.hp<=0?age:poseAge, quality));
     let map = Object.fromEntries(positions.map(u => [u.id, u]));
     const extraEvents=expandVisualEvents(m.events,map);
-    const visualShots=[...m.events,...extraEvents.flights];
+    const visualShots=[...extraEvents.primaryFlights,...extraEvents.flights];
     const turnDt = headingFrame === null ? 0 : Math.min(.1, Math.max(0, (ms - headingFrame) / 1000));
     const engineDt = headingFrame === null ? 0 : Math.max(0, (ms-headingFrame)/1000);
     headingFrame = ms;
@@ -101,7 +101,7 @@ function frame(ms) {
     let count = positions.length;
     let desired = autoCamera && quality !== 'calm' ? (count < 5 ? 1.03 : count < 12 ? .99 : count < 32 ? .95 : .92) : 1;
     let focus = W / 2; // Keep both warp lanes framed; do not chase departing ships.
-    let shake = !departure && quality === 'high' && autoCamera ? m.events.some(e => wall - e.at < 200 && (e.kind === 'dread' || e.kind === 'barrage')) ? 1.6 : 0 : 0;
+    let shake = !departure && quality === 'high' && autoCamera ? extraEvents.primaryFlights.some(e => wall >= e.at && wall - e.at < 200 && (map[e.a]?.type === 'dread' || e.kind === 'barrage')) ? 1.6 : 0 : 0;
     view.z = mix(view.z, desired, .065);
     view.x = mix(view.x, W / 2 - focus * view.z, .08);
     view.y = mix(view.y, H / 2 - H / 2 * view.z, .08);

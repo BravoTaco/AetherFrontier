@@ -1,8 +1,23 @@
 // Battle lifecycle, targeting, projectile scheduling and damage resolution.
-import { s } from './state.js?v=9.6.0';
-import { STEP, MIN_BATTLE, MAX_BATTLE, VICTORY_MS, foe } from './config.js?v=9.6.0';
-import { unit, group, hostileFleet, normalizeFleet, legacyPower, applyShipResearch, alive, total, health } from './fleet.js?v=9.6.0';
-import { fmt, say } from './dom.js?v=9.6.0';
+import { s } from './state.js?v=9.6.1';
+import { STEP, MIN_BATTLE, MAX_BATTLE, VICTORY_MS, foe } from './config.js?v=9.6.1';
+import { unit, group, hostileFleet, normalizeFleet, legacyPower, applyShipResearch, alive, total, health } from './fleet.js?v=9.6.1';
+import { fmt, say } from './dom.js?v=9.6.1';
+// Spread heavy formations across their full reload cycle, not the three
+// shared start slots used by light craft. Keep the same damage and cooldown.
+export function scheduleOpeningFire(units, at, sector) {
+    for (const u of units) u.next = at + 1000 + (Number(u.id.slice(1)) % 3) * STEP;
+    for (const type of ['frigate', 'dread']) {
+        const group = units.filter(u => u.type === type);
+        if (!group.length) continue;
+        const slots = Math.max(1, Math.round(group[0].cd / STEP));
+        const phase = (sector + (group[0].id[0] === 'E' ? 1 : 0) + (type === 'dread' ? 2 : 0)) % slots;
+        for (const [index, u] of group.entries()) {
+            const offset = group.length >= slots ? index % slots : Math.floor(index * slots / group.length);
+            u.next = at + 1000 + ((offset + phase) % slots) * STEP;
+        }
+    }
+}
 export function startBattle(at, challenge = false, target = null) {
     let i = challenge ? (Number.isInteger(target) ? target : s.highest + 1) : s.sector;
     let boss = (i + 1) % 5 === 0;
@@ -16,8 +31,8 @@ export function startBattle(at, challenge = false, target = null) {
     normalizeFleet(allies, legacyPower());
     applyShipResearch(allies);
     normalizeFleet(enemies, ep);
-    for (let a of [...allies, ...enemies])
-        a.next = at + 1000 + (+a.id.slice(1) % 3) * 500;
+    scheduleOpeningFire(allies, at, i);
+    scheduleOpeningFire(enemies, at, i);
     s.mission = { i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
 }
 export function damage(m, a, b, amount, at, kind, splash = false) {

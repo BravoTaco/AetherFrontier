@@ -1,6 +1,6 @@
 // Visual-only propulsion. Hull artwork, movement and combat stats remain unchanged.
-import { clamp, mix } from './math.js?v=9.6.0';
-import { angleDelta } from './heading.js?v=9.6.0';
+import { clamp, mix } from './math.js?v=9.6.1';
+import { angleDelta } from './heading.js?v=9.6.1';
 // Nozzle coordinates in the original HD sprite, measured as fractions of its dimensions.
 // The source crop hides the baked flames, not the engine housings. Keep original assets intact.
 const ENGINE_ART = {

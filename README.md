@@ -1,4 +1,4 @@
-# Aether Frontier — web source (V9.6.0)
+# Aether Frontier — web source (V9.6.1)
 
 A mobile-first interface redesign of the modular V8.6.1 browser game. Five independent screens, a fixed bottom navigation dock, compact resource HUD, shipyard cards, sector map and adjustable damage labels. Combat continues while management screens are open; the canvas renderer skips hidden combat screens. No Android project, framework, package installation, or external assets are required. The existing V8.6 save key (`aether-frontier-v1`) and version 7 save schema are retained. Saves are local to the browser origin; moving to another origin or opening a different file may not carry over an existing save.
 
@@ -169,3 +169,11 @@ Validation: 45/45 automated tests passed; the standalone build succeeded. All fo
 - Every non-flagship combat formation now renders three HD spacecraft, each with its own deterministic route, heading, arrival/departure, propulsion, visual shots and destruction position. The flagship remains unique. Combat formations and visual craft counts are separate: a max 31 allied formations displays 91 spacecraft.
 - Visual craft share their parent formation’s health, damage and death time. Extra projectile/impact objects are renderer-only; no added damage, loot, ships, XP, research, battle time or save fields. One set of health bars and damage numbers per formation; tapping any craft opens shared formation stats.
 - Multi-column formations and adaptive sprite scale keep the mobile battlefield readable. All quality modes retain the same craft count; extra craft use reduced particle/warp/trail detail.
+
+## V9.6.1 — Staggered heavy weapons
+
+- Frigates spread their initial fire across four 500 ms slots in the 2-second reload cycle; dreadnoughts use six slots in the 3-second cycle. Each side and class has a phase offset. Actual shot cadence and damage per shot are unchanged; the first shot timing and therefore tactical outcomes can differ from V9.6.0.
+- The three visible craft per heavy formation now use deterministic staggered launch times within the real projectile flight window (up to 64% of that window, normally 320 ms). They all reach their targets at the original impact deadline. Visual replicas remain damage-free, and the flagship, interceptor and commander barrage timings are unchanged.
+- Existing in-progress saves keep their scheduled simulation fire times until the next engagement. Visual offsets apply immediately. No new save fields, assets, or dependencies.
+
+Validation: 60/60 automated tests passed. Portable build and JavaScript syntax check passed. A seeded mobile-sized Chromium standalone test rendered Sector 30 with active heavy-weapon events and no page errors. Local HTTP navigation was blocked by the browser environment; live GitHub Pages and physical devices are unverified.

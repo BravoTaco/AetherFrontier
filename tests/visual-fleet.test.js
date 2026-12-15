@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { expandVisualMission, visualFleetCount, visualCraftId, expandVisualEvents, visualFormationLayout } from '../src/graphics/visual-fleet.js?v=9.6.0';
-import { position } from '../src/graphics/movement.js?v=9.6.0';
-import { s, resetState } from '../src/state.js?v=9.6.0';
-import { startBattle } from '../src/combat.js?v=9.6.0';
-import { advance } from '../src/simulation.js?v=9.6.0';
+import { expandVisualMission, visualFleetCount, visualCraftId, expandVisualEvents, visualFormationLayout } from '../src/graphics/visual-fleet.js?v=9.6.1';
+import { position } from '../src/graphics/movement.js?v=9.6.1';
+import { s, resetState } from '../src/state.js?v=9.6.1';
+import { startBattle } from '../src/combat.js?v=9.6.1';
+import { advance } from '../src/simulation.js?v=9.6.1';
 const start=100000;
 const setup=()=>{resetState();Object.assign(s,{fighter:20,frigate:15,dread:15,research:18,sector:29,highest:29});startBattle(start);return s.mission;};
 globalThis.document={getElementById:()=>({textContent:''})};
