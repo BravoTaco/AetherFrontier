@@ -87,10 +87,11 @@ test('construction batches sum individually rounded costs and max respects all b
     assert.deepEqual(purchaseQuote('fighter', 'max'), { quantity: 1, cost: costs('fighter'), affordable: true });
     assert.equal(s.fighter, 0);
 });
-test('purchase prices abbreviate large amounts and retain exact batch totals', () => {
+test('purchase labels use compact values starting at one thousand', () => {
     const price = [12345, 9876, 2450000];
-    assert.equal(costText(price), '12.35K ore · 9,876 ae · 2.45M cr');
-    assert.equal(costText(price, true), '12,345 ore · 9,876 ae · 2,450,000 cr');
+    assert.equal(costText(price), '12.35K ore · 9.88K ae · 2.45M cr');
+    assert.equal(costText([999, 1000, 0]), '999 ore · 1K ae');
+    assert.equal(costText([1000000000, 0, 0]), '1B ore');
     assert.equal(costText([0, 0, 1e18]), '1.00e+18 cr');
 });
 test('a farming switch settles the current fight and records the unaided result first', () => {

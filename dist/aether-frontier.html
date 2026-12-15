@@ -433,23 +433,6 @@ small,.muted {
 .batch-control select,.farm-picker select {
   color:var(--ink);
 }
-.purchase-controls {
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  column-gap:16px;
-  row-gap:4px;
-  margin:8px 0;
-}
-.purchase-controls .batch-control { margin:0; }
-.price-display {
-  display:inline-flex;
-  align-items:center;
-  gap:5px;
-  color:var(--muted);
-  font-size:12px;
-}
-.price-display input { accent-color:var(--cyan); }
 #missionChallengeInfo {
   display:block;
   margin-top:8px;
@@ -1215,10 +1198,7 @@ body { overflow-x: clip; touch-action: pan-y; }
      <h3 class="list-heading">
       Industrial upgrades
      </h3>
-     <div class="purchase-controls">
-      <label class="batch-control">Purchase quantity <select id="industryBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
-      <label class="price-display"><input type="checkbox" id="industryExact"> Exact prices</label>
-     </div>
+     <label class="batch-control">Purchase quantity <select id="industryBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
      <div class="upgrade-list">
       <article class="upgrade">
        <div class="upgrade-symbol">
@@ -1314,10 +1294,7 @@ body { overflow-x: clip; touch-action: pan-y; }
      <h3 class="list-heading">
       Fleet construction
      </h3>
-     <div class="purchase-controls">
-      <label class="batch-control">Purchase quantity <select id="shipBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
-      <label class="price-display"><input type="checkbox" id="shipExact"> Exact prices</label>
-     </div>
+     <label class="batch-control">Purchase quantity <select id="shipBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
      <div class="ship-list">
       <article class="ship-upgrade">
        <div class="ship-visual">
@@ -1418,10 +1395,7 @@ body { overflow-x: clip; touch-action: pan-y; }
       <small id="techPowerSummary">Preview the exact power gained by researching each system.</small>
      </div>
      <p class="note">Fleet and ship bonuses apply at the next battle. Commander bonuses apply to the next ability activation. Existing cooldowns do not change.</p>
-     <div class="purchase-controls">
-      <label class="batch-control">Research quantity <select id="techBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
-      <label class="price-display"><input type="checkbox" id="techExact"> Exact prices</label>
-     </div>
+     <label class="batch-control">Research quantity <select id="techBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
      <div id="techList"></div>
      <p class="note">Research costs grow by 65% each rank. Ship and fleet bonuses multiply together; each individual track adds its stated bonus per rank. Fleet engineering in the Shipyard remains separate.</p>
     </section>
@@ -1674,8 +1648,8 @@ const clock = { last: 0, saved: 0 };
 const $ = id => document.getElementById(id);
 const fmt = n => n >= 1000000 ? (n / 1000000).toFixed(1) + 'm' : n >= 10000 ? (n / 1000).toFixed(1) + 'k' : Math.floor(n).toLocaleString('en-US');
 const compactPrice = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
-function formatCostValue(amount, exact = false) {
-    if (exact || amount < 10000 || !Number.isFinite(amount))
+function formatCostValue(amount) {
+    if (amount < 1000 || !Number.isFinite(amount))
         return amount.toLocaleString('en-US');
     return amount < 1e15 ? compactPrice.format(amount) : amount.toExponential(2);
 }
@@ -2324,8 +2298,8 @@ function visualFormationLayout(type,index,count,total) {
 
 
 
-function costText(c, exact = false) {
-    return c.map((n, i) => n ? formatCostValue(n, exact) + ' ' + ['ore', 'ae', 'cr'][i] : '').filter(Boolean).join(' · ');
+function costText(c) {
+    return c.map((n, i) => n ? formatCostValue(n) + ' ' + ['ore', 'ae', 'cr'][i] : '').filter(Boolean).join(' · ');
 }
 function rateText(n) {
     n = Math.round(n * 100) / 100;
@@ -2435,7 +2409,6 @@ function bindResearch(act) {
     const groups = ['Fleet systems', 'Ship specializations', 'Commander skills'];
     $('techList').innerHTML = groups.map(group => `<h3 class="list-heading">${group}</h3><div class="tech-grid">${Object.entries(researchCatalog).filter(([, d]) => d.group === group).map(([k,d]) => `<article class="tech-card" id="tech-card-${k}"><div class="tech-head"><span class="tech-symbol" aria-hidden="true">${d.icon}</span><div><h3>${d.name}</h3><small>${d.description}</small></div><span class="tech-rank" id="tech-rank-${k}"></span></div><div class="tech-effects"><div><small>Current</small><strong id="tech-now-${k}"></strong></div><div><small>Next rank</small><strong id="tech-next-${k}"></strong></div></div><div class="tech-preview"><div class="eyebrow">PURCHASE PREVIEW · FLEET POWER</div><div class="tech-comparison"><span id="tech-before-${k}"></span><span class="tech-arrow" aria-hidden="true">→</span><b id="tech-after-${k}"></b></div><small id="tech-delta-${k}" class="tech-delta"></small></div><button class="tech-buy" data-tech="${k}" aria-label="Research ${d.name}"></button><div class="tech-receipt" id="tech-receipt-${k}" role="status" hidden></div></article>`).join('')}</div>`).join('');
     $('techBatch').onchange = () => renderResearch();
-    $('techExact').onchange = () => renderResearch();
     document.querySelectorAll('[data-tech]').forEach(button => button.onclick = () => act(() => {
         const key = button.dataset.tech;
         const before = power(), oldRank = techRank(key);
@@ -2481,8 +2454,7 @@ function renderResearch() {
         delta.classList.toggle('has-gain', !maxed && gain > 0);
         button.disabled = !affordable;
         button.textContent = maxed ? 'Fully researched' : !quantity ? 'No affordable ranks' :
-            'Research' + (quantity > 1 ? ' ×' + quantity : '') + ' · ' + formatCostValue(credits, $('techExact').checked) + ' cr';
-        button.title = quantity ? formatCostValue(credits, true) + ' credits' : '';
+            'Research' + (quantity > 1 ? ' ×' + quantity : '') + ' · ' + formatCostValue(credits) + ' cr';
     }
 }
 
@@ -2501,8 +2473,7 @@ function renderResearch() {
 
 
 let renderedMission = null;
-const purchaseArea = button => button.closest('#industry') ? 'industry' : 'ship';
-const batchSize = button => $(purchaseArea(button) + 'Batch').value;
+const batchSize = button => $(button.closest('#industry') ? 'industryBatch' : 'shipBatch').value;
 function render() {
     for (let k of ['ore', 'aether', 'credits'])
         $(k).textContent = fmt(s[k]);
@@ -2518,8 +2489,7 @@ function render() {
     for (let b of document.querySelectorAll('[data-buy]')) {
         const quote = purchaseQuote(b.dataset.buy, batchSize(b));
         b.textContent = !quote.quantity ? 'None affordable' :
-            (quote.quantity > 1 ? 'Buy ×' + quote.quantity + ' · ' : '') + costText(quote.cost, $(purchaseArea(b) + 'Exact').checked);
-        b.title = quote.quantity ? costText(quote.cost, true) : '';
+            (quote.quantity > 1 ? 'Buy ×' + quote.quantity + ' · ' : '') + costText(quote.cost);
         b.disabled = !quote.affordable;
     }
     const rosterPower = power();
@@ -2729,7 +2699,7 @@ function bindUI({ tick, save }) {
         }
     });
     document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => act(() => buy(b.dataset.buy, batchSize(b))));
-    for (const id of ['shipBatch', 'industryBatch', 'shipExact', 'industryExact']) $(id).onchange = () => render();
+    for (const id of ['shipBatch', 'industryBatch']) $(id).onchange = () => render();
     $('starterAction').onclick = () => act(() => {
         if (can(costs('fighter')))
             buy('fighter');

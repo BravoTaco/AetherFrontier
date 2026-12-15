@@ -2,7 +2,7 @@
 import { s, clock, loadGame, persistGame } from './state.js?v=9.6.1';
 import { $, say } from './dom.js?v=9.6.1';
 import { catchup } from './simulation.js?v=9.6.1';
-import { render, bindUI } from './ui.js?v=9.6.1-combat-ui';
+import { render, bindUI } from './ui.js?v=9.6.1-compact-prices';
 import { startRenderer } from './graphics/renderer.js?v=9.6.1-combat-ui';
 function save() {
     const ok = persistGame(clock.last);

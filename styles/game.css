@@ -423,23 +423,6 @@ small,.muted {
 .batch-control select,.farm-picker select {
   color:var(--ink);
 }
-.purchase-controls {
-  display:flex;
-  flex-wrap:wrap;
-  align-items:center;
-  column-gap:16px;
-  row-gap:4px;
-  margin:8px 0;
-}
-.purchase-controls .batch-control { margin:0; }
-.price-display {
-  display:inline-flex;
-  align-items:center;
-  gap:5px;
-  color:var(--muted);
-  font-size:12px;
-}
-.price-display input { accent-color:var(--cyan); }
 #missionChallengeInfo {
   display:block;
   margin-top:8px;

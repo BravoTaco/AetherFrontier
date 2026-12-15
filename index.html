@@ -7,7 +7,7 @@
   <title>
    Aether Frontier | Command
   </title>
-  <link href="styles/game.css?v=9.6.1-combat-ui" rel="stylesheet"/>
+  <link href="styles/game.css?v=9.6.1-compact-prices" rel="stylesheet"/>
  </head>
  <body>
   <main class="game-shell">
@@ -338,10 +338,7 @@
      <h3 class="list-heading">
       Industrial upgrades
      </h3>
-     <div class="purchase-controls">
-      <label class="batch-control">Purchase quantity <select id="industryBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
-      <label class="price-display"><input type="checkbox" id="industryExact"> Exact prices</label>
-     </div>
+     <label class="batch-control">Purchase quantity <select id="industryBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
      <div class="upgrade-list">
       <article class="upgrade">
        <div class="upgrade-symbol">
@@ -437,10 +434,7 @@
      <h3 class="list-heading">
       Fleet construction
      </h3>
-     <div class="purchase-controls">
-      <label class="batch-control">Purchase quantity <select id="shipBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
-      <label class="price-display"><input type="checkbox" id="shipExact"> Exact prices</label>
-     </div>
+     <label class="batch-control">Purchase quantity <select id="shipBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
      <div class="ship-list">
       <article class="ship-upgrade">
        <div class="ship-visual">
@@ -541,10 +535,7 @@
       <small id="techPowerSummary">Preview the exact power gained by researching each system.</small>
      </div>
      <p class="note">Fleet and ship bonuses apply at the next battle. Commander bonuses apply to the next ability activation. Existing cooldowns do not change.</p>
-     <div class="purchase-controls">
-      <label class="batch-control">Research quantity <select id="techBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
-      <label class="price-display"><input type="checkbox" id="techExact"> Exact prices</label>
-     </div>
+     <label class="batch-control">Research quantity <select id="techBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
      <div id="techList"></div>
      <p class="note">Research costs grow by 65% each rank. Ship and fleet bonuses multiply together; each individual track adds its stated bonus per rank. Fleet engineering in the Shipyard remains separate.</p>
     </section>
@@ -746,7 +737,7 @@
     </button>
    </nav>
   </main>
-  <script src="src/main.js?v=9.6.1-combat-ui" type="module">
+  <script src="src/main.js?v=9.6.1-compact-prices" type="module">
   </script>
  </body>
 </html>

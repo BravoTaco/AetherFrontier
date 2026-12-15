@@ -2,9 +2,9 @@
 import { s } from './state.js?v=9.6.1';
 import { foe } from './config.js?v=9.6.1';
 import { rates } from './economy.js?v=9.6.1';
-import { $, formatCostValue } from './dom.js?v=9.6.1';
-function costText(c, exact = false) {
-    return c.map((n, i) => n ? formatCostValue(n, exact) + ' ' + ['ore', 'ae', 'cr'][i] : '').filter(Boolean).join(' · ');
+import { $, formatCostValue } from './dom.js?v=9.6.1-compact-prices';
+function costText(c) {
+    return c.map((n, i) => n ? formatCostValue(n) + ' ' + ['ore', 'ae', 'cr'][i] : '').filter(Boolean).join(' · ');
 }
 function rateText(n) {
     n = Math.round(n * 100) / 100;
