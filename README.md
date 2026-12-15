@@ -123,3 +123,8 @@ Every credit-research card previews the exact current and next fleet rating usin
 - Shared 24-frame, 192px/frame transparent fireball atlas, with staged ship-class-specific detonations, faction reactor flashes, sparks and rotating metallic debris.
 - Existing High, Low and Calm settings control particle counts and secondary blasts. No combat or economy changes. Death positions now remain fixed for all classes; the victory overlay leaves the first 300 ms of recent destruction visible when possible, with unchanged reward timing.
 - Optional `tools/generate-explosion.py` recreates the atlas using NumPy, SciPy and Pillow; these are authoring dependencies only. The game still requires no runtime dependencies.
+
+## V9.5.4 — Weapon VFX
+- HD hull hardpoints, paired pulse bolts, flagship railgun, curved frigate missiles/plasma, dreadnought ion and reactor beams, gold commander barrage.
+- Faction-colored energy, muzzle flashes, illuminated trails, impact sparks and directional shield flashes. High/low/calm quality budgets. Projectile launch positions are renderer-only and never saved.
+- Existing shot timing, damage, research, targeting, movement and saves remain unchanged. Fixed barrels are still part of the ship art; effects can aim independently to preserve the existing targeting model.

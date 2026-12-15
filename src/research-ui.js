@@ -1,8 +1,8 @@
 // Research screen: live previews use the same calculation as combat recommendations.
-import { s } from './state.js?v=9.5.3';
-import { $, fmt, say } from './dom.js?v=9.5.3';
-import { researchCatalog, techRank, techCost, buyTech, commandBuffs } from './research.js?v=9.5.3';
-import { power, researchPowerPreview } from './fleet.js?v=9.5.3';
+import { s } from './state.js?v=9.5.4';
+import { $, fmt, say } from './dom.js?v=9.5.4';
+import { researchCatalog, techRank, techCost, buyTech, commandBuffs } from './research.js?v=9.5.4';
+import { power, researchPowerPreview } from './fleet.js?v=9.5.4';
 const researchPercent = n => Number((n * 100).toFixed(2)) + '%';
 const exactPower = n => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
 let lastPurchase = null, purchaseState = null;

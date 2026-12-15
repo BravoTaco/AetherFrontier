@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { EXPLOSION_ATLAS, EXPLOSION_FRAMES, explosionFrame, explosionProfile, destruction } from '../src/graphics/explosions.js?v=9.5.3';
-import { position } from '../src/graphics/movement.js?v=9.5.3';
+import { EXPLOSION_ATLAS, EXPLOSION_FRAMES, explosionFrame, explosionProfile, destruction } from '../src/graphics/explosions.js?v=9.5.4';
+import { position } from '../src/graphics/movement.js?v=9.5.4';
 
 test('explosion atlas exists, frames stay in range and heavy ships have staged blasts', () => {
     assert.ok(existsSync(new URL('../'+EXPLOSION_ATLAS,import.meta.url)));

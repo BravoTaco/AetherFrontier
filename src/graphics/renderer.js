@@ -1,16 +1,16 @@
 // Canvas rendering, camera, visual quality and ship inspection.
-import { s } from '../state.js?v=9.5.3';
-import { $, fmt } from '../dom.js?v=9.5.3';
-import { health } from '../fleet.js?v=9.5.3';
-import { foe, VICTORY_MS } from '../config.js?v=9.5.3';
-import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.3';
-import { glow, line, poly } from './primitives.js?v=9.5.3';
-import { position } from './movement.js?v=9.5.3';
-import { updateCombatHeadings } from './heading.js?v=9.5.3';
-import { ship, preloadShipSprites } from './ships.js?v=9.5.3';
-import { weapon } from './effects.js?v=9.5.3';
-import { destruction, preloadExplosion } from './explosions.js?v=9.5.3';
-import { background, stars } from './background.js?v=9.5.3';
+import { s } from '../state.js?v=9.5.4';
+import { $, fmt } from '../dom.js?v=9.5.4';
+import { health } from '../fleet.js?v=9.5.4';
+import { foe, VICTORY_MS } from '../config.js?v=9.5.4';
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.4';
+import { glow, line, poly } from './primitives.js?v=9.5.4';
+import { position } from './movement.js?v=9.5.4';
+import { updateCombatHeadings } from './heading.js?v=9.5.4';
+import { ship, preloadShipSprites } from './ships.js?v=9.5.4';
+import { weapon, weaponImpact } from './effects.js?v=9.5.4';
+import { destruction, preloadExplosion } from './explosions.js?v=9.5.4';
+import { background, stars } from './background.js?v=9.5.4';
 const cv = $('battlefield');
 const ctx = cv.getContext('2d');
 cv.width = W * 2;
@@ -108,25 +108,7 @@ function frame(ms) {
         let a = map[e.a];
         let b = map[e.b];
         if (e.flight && a && b && wall >= e.at && wall < e.due)
-            weapon(ctx, a, b, e, (wall - e.at) / (e.due - e.at));
-        if (e.kind === 'impact' && b) {
-            let q = (wall - e.at) / 420;
-            if (q >= 0 && q < 1) {
-                ctx.save();
-                ctx.globalAlpha = 1 - q;
-                let col = e.shield ? '#82dfff' : '#ffc18a';
-                glow(ctx, b.x, b.y, (e.splash ? 8 : 15) * (1 + q), col + '99');
-                if (!e.shield) {
-                    for (let j = 0; j < 5; j++) {
-                        const angle = rnd(j + e.at) * T;
-                        const r = q * (8 + rnd(j + 30) * 15);
-                        const x = b.x + Math.cos(angle) * r, y = b.y + Math.sin(angle) * r;
-                        line(ctx, x, y, x + Math.cos(angle)*4, y + Math.sin(angle)*4, '#ffcf8a', .8);
-                    }
-                }
-                ctx.restore();
-            }
-        }
+            weapon(ctx, a, b, e, (wall - e.at) / (e.due - e.at), quality, region);
     }
     for (let a of positions) {
         if (a.hp <= 0) {
@@ -167,6 +149,11 @@ function frame(ms) {
             ctx.stroke();
             ctx.setLineDash([]);
         }
+    }
+    for (const e of m.events) {
+        const b = map[e.b];
+        if (e.kind === 'impact' && b && b.hp > 0)
+            weaponImpact(ctx, b, e, wall - e.at, quality, map[e.a]);
     }
     for (let [eventIndex, e] of m.events.entries()) {
         if (e.kind !== 'impact' || damageLabels === 'off' || (damageLabels === 'auto' && count > 15 && (e.splash || eventIndex % 3 !== 0)))

@@ -1,10 +1,10 @@
 // Commander abilities and cooldowns.
-import { s } from './state.js?v=9.5.3';
-import { STEP } from './config.js?v=9.5.3';
-import { commandBuffs } from './research.js?v=9.5.3';
-import { alive, power } from './fleet.js?v=9.5.3';
-import { launch } from './combat.js?v=9.5.3';
-import { say } from './dom.js?v=9.5.3';
+import { s } from './state.js?v=9.5.4';
+import { STEP } from './config.js?v=9.5.4';
+import { commandBuffs } from './research.js?v=9.5.4';
+import { alive, power } from './fleet.js?v=9.5.4';
+import { launch } from './combat.js?v=9.5.4';
+import { say } from './dom.js?v=9.5.4';
 export function ability(k, now) {
     let m = s.mission;
     if (!m || m.result || now < (s.cooldowns[k] || 0))
