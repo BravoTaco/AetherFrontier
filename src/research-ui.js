@@ -1,6 +1,6 @@
 // Research screen: live previews use the same calculation as combat recommendations.
 import { s } from './state.js?v=9.6.1';
-import { $, fmt, say } from './dom.js?v=9.6.1';
+import { $, fmt, say, formatCostValue } from './dom.js?v=9.6.1';
 import { researchCatalog, techRank, techQuote, buyTech, commandBuffs } from './research.js?v=9.6.1';
 import { power, researchPowerPreview } from './fleet.js?v=9.6.1';
 const researchPercent = n => Number((n * 100).toFixed(2)) + '%';
@@ -31,6 +31,7 @@ export function bindResearch(act) {
     const groups = ['Fleet systems', 'Ship specializations', 'Commander skills'];
     $('techList').innerHTML = groups.map(group => `<h3 class="list-heading">${group}</h3><div class="tech-grid">${Object.entries(researchCatalog).filter(([, d]) => d.group === group).map(([k,d]) => `<article class="tech-card" id="tech-card-${k}"><div class="tech-head"><span class="tech-symbol" aria-hidden="true">${d.icon}</span><div><h3>${d.name}</h3><small>${d.description}</small></div><span class="tech-rank" id="tech-rank-${k}"></span></div><div class="tech-effects"><div><small>Current</small><strong id="tech-now-${k}"></strong></div><div><small>Next rank</small><strong id="tech-next-${k}"></strong></div></div><div class="tech-preview"><div class="eyebrow">PURCHASE PREVIEW · FLEET POWER</div><div class="tech-comparison"><span id="tech-before-${k}"></span><span class="tech-arrow" aria-hidden="true">→</span><b id="tech-after-${k}"></b></div><small id="tech-delta-${k}" class="tech-delta"></small></div><button class="tech-buy" data-tech="${k}" aria-label="Research ${d.name}"></button><div class="tech-receipt" id="tech-receipt-${k}" role="status" hidden></div></article>`).join('')}</div>`).join('');
     $('techBatch').onchange = () => renderResearch();
+    $('techExact').onchange = () => renderResearch();
     document.querySelectorAll('[data-tech]').forEach(button => button.onclick = () => act(() => {
         const key = button.dataset.tech;
         const before = power(), oldRank = techRank(key);
@@ -76,6 +77,7 @@ export function renderResearch() {
         delta.classList.toggle('has-gain', !maxed && gain > 0);
         button.disabled = !affordable;
         button.textContent = maxed ? 'Fully researched' : !quantity ? 'No affordable ranks' :
-            'Research' + (quantity > 1 ? ' ×' + quantity : '') + ' · ' + exactPower(credits) + ' cr';
+            'Research' + (quantity > 1 ? ' ×' + quantity : '') + ' · ' + formatCostValue(credits, $('techExact').checked) + ' cr';
+        button.title = quantity ? formatCostValue(credits, true) + ' credits' : '';
     }
 }

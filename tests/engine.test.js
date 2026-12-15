@@ -8,6 +8,7 @@ import { ability } from '../src/abilities.js?v=9.6.1';
 import { foe, STEP } from '../src/config.js?v=9.6.1';
 import { advance } from '../src/simulation.js?v=9.6.1';
 import { stepBossMove, bossMoveStatus } from '../src/boss.js?v=9.6.1';
+import { costText } from '../src/economy-ui.js?v=9.6.1';
 // The status display is the only DOM dependency in combat settlement.
 globalThis.document = { getElementById: () => ({ textContent: '' }) };
 const START = 100000;
@@ -85,6 +86,12 @@ test('construction batches sum individually rounded costs and max respects all b
     assert.deepEqual(purchaseQuote('fighter', 2), { quantity: 2, cost: two, affordable: false });
     assert.deepEqual(purchaseQuote('fighter', 'max'), { quantity: 1, cost: costs('fighter'), affordable: true });
     assert.equal(s.fighter, 0);
+});
+test('purchase prices abbreviate large amounts and retain exact batch totals', () => {
+    const price = [12345, 9876, 2450000];
+    assert.equal(costText(price), '12.35K ore · 9,876 ae · 2.45M cr');
+    assert.equal(costText(price, true), '12,345 ore · 9,876 ae · 2,450,000 cr');
+    assert.equal(costText([0, 0, 1e18]), '1.00e+18 cr');
 });
 test('a farming switch settles the current fight and records the unaided result first', () => {
     resetState();

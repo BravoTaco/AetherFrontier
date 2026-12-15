@@ -11,7 +11,8 @@ import { ability } from './abilities.js?v=9.6.1';
 import { bindResearch, renderResearch } from './research-ui.js?v=9.6.1';
 import { bossMoveStatus } from './boss.js?v=9.6.1';
 let renderedMission = null;
-const batchSize = button => $(button.closest('#industry') ? 'industryBatch' : 'shipBatch').value;
+const purchaseArea = button => button.closest('#industry') ? 'industry' : 'ship';
+const batchSize = button => $(purchaseArea(button) + 'Batch').value;
 export function render() {
     for (let k of ['ore', 'aether', 'credits'])
         $(k).textContent = fmt(s[k]);
@@ -27,7 +28,8 @@ export function render() {
     for (let b of document.querySelectorAll('[data-buy]')) {
         const quote = purchaseQuote(b.dataset.buy, batchSize(b));
         b.textContent = !quote.quantity ? 'None affordable' :
-            (quote.quantity > 1 ? 'Buy ×' + quote.quantity + ' · ' : '') + costText(quote.cost, true);
+            (quote.quantity > 1 ? 'Buy ×' + quote.quantity + ' · ' : '') + costText(quote.cost, $(purchaseArea(b) + 'Exact').checked);
+        b.title = quote.quantity ? costText(quote.cost, true) : '';
         b.disabled = !quote.affordable;
     }
     const rosterPower = power();
@@ -237,7 +239,7 @@ export function bindUI({ tick, save }) {
         }
     });
     document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => act(() => buy(b.dataset.buy, batchSize(b))));
-    for (const id of ['shipBatch', 'industryBatch']) $(id).onchange = () => render();
+    for (const id of ['shipBatch', 'industryBatch', 'shipExact', 'industryExact']) $(id).onchange = () => render();
     $('starterAction').onclick = () => act(() => {
         if (can(costs('fighter')))
             buy('fighter');
