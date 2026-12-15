@@ -1444,7 +1444,7 @@ body { overflow-x: clip; touch-action: pan-y; }
       </button>
      </div>
      <small class="note">
-      Aether Frontier · V9.5.5 · Web edition
+      Aether Frontier · V9.5.6 · Web edition
      </small>
     </section>
    </div>
@@ -2548,6 +2548,136 @@ function updateCombatHeadings(positions, map, events, history, dt) {
 }
 
 
+// ===== src/graphics/engines.js =====
+// Visual-only propulsion. Hull artwork, movement and combat stats remain unchanged.
+
+
+// Nozzle coordinates in the original HD sprite, measured as fractions of its dimensions.
+// The source crop hides the baked flames, not the engine housings. Keep original assets intact.
+const ENGINE_ART = {
+    fighter: { width: 56.8, left: -30.8, ratio: .5, cut: .13, ys: [.39,.60], radius: 1.8 },
+    frigate: { width: 78.8, left: -42.6, ratio: .5, cut: .105, ys: [.397,.60], radius: 2.8 },
+    dread: { width: 96, left: -51.1, ratio: 1/3, cut: .064, ys: [.27,.50,.73], radius: 2.7 },
+    flagship: { width: 76, left: -41.2, ratio: .5, cut: .12, ys: [.415,.585], radius: 2.7 }
+};
+const ENGINE_COLORS = { allied: '#64ffed', hostile: '#ff627c', corrupted: '#d589ff' };
+function engineArt(type, faction) {
+    return type === 'flagship' && faction !== 'allied' ? null : ENGINE_ART[type] || null;
+}
+function engineFaction(u, region) {
+    return u.id?.[0] === 'E' ? (region === 3 ? 'corrupted' : 'hostile') : 'allied';
+}
+function engineNozzles(type, faction) {
+    const a = engineArt(type,faction);
+    if (!a) return [[-31,-5,2.8],[-31,5,2.8]];
+    return a.ys.map(y=>[a.left+a.width*a.cut, (y-.5)*a.width*a.ratio,a.radius]);
+}
+const ENGINE_PROFILE = {
+    fighter: { idle:.47, speed:155, turn:3.8, length:19 },
+    frigate: { idle:.34, speed:50, turn:1.14, length:23 },
+    flagship: { idle:.32, speed:65, turn:1.14, length:24 },
+    dread: { idle:.27, speed:55, turn:.524, length:25 }
+};
+function engineWorldPoint(u,x,y) {
+    const c=Math.cos(u.angle||0),s=Math.sin(u.angle||0),k=u.k||1;
+    return { x:u.x+(x*c-y*s)*k, y:u.y+(x*s+y*c)*k };
+}
+function engineMotion(u, previous, dt) {
+    const p=ENGINE_PROFILE[u.type]||ENGINE_PROFILE.fighter;
+    if(!previous || dt<=0 || dt>.22) return { throttle:p.idle, turn:0, lateral:0, speed:0 };
+    const vx=(u.x-previous.x)/dt,vy=(u.y-previous.y)/dt,angle=u.angle||0;
+    const speed=Math.hypot(vx,vy), forward=vx*Math.cos(angle)+vy*Math.sin(angle);
+    const lateral=(-vx*Math.sin(angle)+vy*Math.cos(angle));
+    const turn=clamp(angleDelta(previous.angle,angle)/dt/p.turn,-1,1);
+    const accel=clamp((speed-previous.speed)/dt/180,0,1);
+    const target=clamp(p.idle+.60*clamp(Math.max(0,forward)/p.speed)+.17*accel+.10*Math.abs(turn),p.idle,1);
+    const f=1-Math.exp(-dt*7);
+    return {throttle:mix(previous.throttle,target,f),turn:mix(previous.turn,turn,f),lateral:mix(previous.lateral,clamp(lateral/p.speed,-1,1),f),speed};
+}
+function updateEngines(ships,history,now,dt,quality,region) {
+    for(const u of ships) {
+        if(u.hp<=0){history.delete(u.id);continue;}
+        const previous=history.get(u.id);
+        const valid=previous&&dt>0&&dt<=.22;
+        const state={...engineMotion(u,previous,dt),x:u.x,y:u.y,angle:u.angle||0,
+            samples:valid?previous.samples:[],sampleAt:valid?previous.sampleAt:-Infinity};
+        // Store world-space samples, so trails stay behind a turning ship rather than swiveling with it.
+        const lifetime=quality==='high'?.68:.42;
+        state.samples=quality==='calm'?[]:state.samples.filter(v=>now-v.at<lifetime);
+        const interval=quality==='high'?.065:.12;
+        if(quality!=='calm'&&state.speed>5&&now-state.sampleAt>=interval){
+            state.samples.push({at:now,points:engineNozzles(u.type,engineFaction(u,region)).map(([x,y])=>engineWorldPoint(u,x,y)),strength:state.throttle});
+            state.sampleAt=now;
+        }
+        state.samples=state.samples.slice(quality==='high'?-12:-5);
+        history.set(u.id,state);u.engine=state;
+    }
+}
+// A reusable textured plasma plume: one canvas per faction, no per-frame texture generation.
+const plasmaTextures=new Map();
+function engineTexture(faction) {
+    if(plasmaTextures.has(faction))return plasmaTextures.get(faction);
+    const cv=document.createElement('canvas');cv.width=128;cv.height=48;
+    const c=cv.getContext('2d'),color=ENGINE_COLORS[faction];
+    const g=c.createLinearGradient(0,0,128,0);
+    g.addColorStop(0,color+'00');g.addColorStop(.38,color+'24');g.addColorStop(.75,color+'a0');g.addColorStop(1,'#eaffff');
+    c.fillStyle=g;c.beginPath();c.moveTo(0,24);c.bezierCurveTo(36,20,70,2,128,7);c.lineTo(128,41);c.bezierCurveTo(70,46,36,28,0,24);c.fill();
+    const core=c.createLinearGradient(24,0,128,0);
+    core.addColorStop(0,color+'00');core.addColorStop(.58,color);core.addColorStop(1,'#ffffff');
+    c.fillStyle=core;c.beginPath();c.moveTo(24,24);c.bezierCurveTo(62,22,93,12,128,16);c.lineTo(128,32);c.bezierCurveTo(93,36,62,26,24,24);c.fill();
+    // Narrow translucent filaments give the stretched plume a layered, ionized appearance.
+    c.strokeStyle='#eaffff70';c.lineWidth=1.4;
+    for(const y of [20,28]){c.beginPath();c.moveTo(55,24);c.quadraticCurveTo(95,y,128,y);c.stroke();}
+    plasmaTextures.set(faction,cv);return cv;
+}
+function drawEnginePlasma(c,u,t,faction,quality) {
+    const p=ENGINE_PROFILE[u.type]||ENGINE_PROFILE.fighter;
+    const state=u.engine||{throttle:p.idle,turn:0,lateral:0};
+    const texture=engineTexture(faction), nozzles=engineNozzles(u.type,faction);
+    const phase=t*17+(Number(u.id?.slice(1))||0)*1.7;
+    for(let i=0;i<nozzles.length;i++){
+        const [x,y,r]=nozzles[i];
+        const flicker=quality==='calm'?1:1+.075*Math.sin(phase+i*2.2)+.045*Math.sin(phase*1.83+i);
+        const thrust=clamp(state.throttle+(y===0?0:Math.sign(y)*state.turn*.12),.16,1);
+        const length=p.length*(.38+.85*thrust)*flicker;
+        const width=r*(1.35+.55*thrust);
+        c.save();c.globalAlpha*=.88+.12*thrust;
+        c.drawImage(texture,x-length,y-width,length+1,width*2);
+        if(quality==='high') { c.globalAlpha*=.45; c.drawImage(texture,x-length*.66,y-width*.48,length*.66+1,width*.96); }
+        c.restore();
+    }
+    // Reaction-control jets oppose lateral motion / rotation at the hull's outer shoulders.
+    if(quality==='calm')return;
+    const art=engineArt(u.type,faction), half=(art?.width||65)*.5;
+    const extent=(art?.width||65)*(art?.ratio||.5)*.32;
+    const jets=[{v:state.turn+state.lateral*.5,x:half*.28},{v:-state.turn+state.lateral*.5,x:-half*.30}];
+    for(const {v,x} of jets){
+        const strength=clamp(Math.abs(v));if(strength<.15)continue;
+        const side=-Math.sign(v),y=side*extent,L=(4+strength*8)*(quality==='high'?1:.8);
+        c.save();c.translate(x,y);c.rotate(-side*Math.PI/2);c.globalAlpha*=strength*.8;
+        c.drawImage(texture,-L,-1.2,L+1,2.4);c.restore();
+    }
+}
+function drawEngineTrails(c,ships,now,quality,region){
+    if(quality==='calm')return;
+    const life=quality==='high'?.68:.42;
+    c.save();c.lineCap='round';
+    for(const u of ships){
+        const s=u.engine;if(!s||u.hp<=0||s.samples.length<2)continue;
+        const color=ENGINE_COLORS[engineFaction(u,region)];
+        for(let i=1;i<s.samples.length;i++){
+            const a=s.samples[i-1],b=s.samples[i],fade=clamp(1-(now-b.at)/life);
+            c.strokeStyle=color;c.lineWidth=(quality==='high'?1.7:1)*u.k;
+            c.globalAlpha=fade*fade*b.strength*.26;
+            for(let j=0;j<b.points.length;j++){
+                c.beginPath();c.moveTo(a.points[j].x,a.points[j].y);c.lineTo(b.points[j].x,b.points[j].y);c.stroke();
+            }
+        }
+    }
+    c.restore();
+}
+
+
 // ===== src/graphics/ship-assets.js =====
 // Static sprite URLs, relative to index.html; portable builds embed these files.
 const SHIP_SPRITE_URLS = {
@@ -2574,6 +2704,7 @@ const SHIP_SPRITE_URLS = {
 
 // ===== src/graphics/ships.js =====
 // Textured raster sprites with animated engines, turrets and damage effects.
+
 
 
 const hulls = { flagship: [[30, 0], [12, -8], [-5, -11], [-24, -23], [-21, -7], [-31, -5], [-31, 5], [-21, 7], [-24, 23], [-5, 11], [12, 8]], fighter: [[23, 0], [4, -6], [-15, -18], [-12, -5], [-21, -3], [-21, 3], [-12, 5], [-15, 18], [4, 6]], frigate: [[33, 0], [22, -9], [3, -11], [-12, -19], [-26, -19], [-22, -9], [-32, -7], [-32, 7], [-22, 9], [-26, 19], [-12, 19], [3, 11], [22, 9]], dread: [[42, 0], [29, -13], [10, -16], [-10, -25], [-32, -22], [-30, -12], [-42, -9], [-42, 9], [-30, 12], [-32, 22], [-10, 25], [10, 16], [29, 13]] };
@@ -2637,12 +2768,6 @@ function fallbackShip(c, u, t, enemy = false, quality = "high", region = -1) {
 
 // Keep the original procedural drawing as a fallback if an asset cannot load.
 const spriteImages = new Map();
-const spriteEngines = {
-    fighter: [[-20,-4,2],[-20,4,2]],
-    flagship: [[-31,-5,2.8],[-31,5,2.8]],
-    frigate: [[-32,-5,3],[-32,5,3],[-27,-15,2.2],[-27,15,2.2]],
-    dread: [[-42,-10,3.3],[-44,0,3.6],[-42,10,3.3],[-32,-20,2.3],[-32,20,2.3]]
-};
 function preloadShipSprites() {
     return Promise.all(Object.entries(SHIP_SPRITE_URLS).flatMap(([faction, ships]) =>
         Object.entries(ships).map(([type, url]) => new Promise(resolve => {
@@ -2669,40 +2794,19 @@ function ship(c, u, t, enemy = false, quality = 'high', region = -1) {
     const dreadArtwork = type === "dread";
     const flagshipArtwork = type === "flagship" && faction === "allied";
     const integratedArtwork = interceptorArtwork || frigateArtwork || dreadArtwork || flagshipArtwork;
-    // Other ships use separately animated exhaust.
-    for (const [x, y, radius] of (integratedArtwork ? [] : spriteEngines[type])) {
-        const length = (quality === 'calm' ? 9 : 15 + 6 * Math.sin(t * 15 + y + u.x)) * (radius / 2.7);
-        c.save(); c.translate(x, y); c.scale(1, radius / 2.7);
-        const plume = c.createLinearGradient(-length * 1.65, 0, 1, 0);
-        plume.addColorStop(0, 'transparent'); plume.addColorStop(.42, color + '22');
-        plume.addColorStop(.75, color + 'aa'); plume.addColorStop(.95, '#f4ffff'); plume.addColorStop(1, '#ffffff');
-        c.fillStyle = plume;
-        c.beginPath(); c.moveTo(1,-1.65); c.bezierCurveTo(-length*.5,-2.9,-length*1.15,-.75,-length*1.65,0); c.bezierCurveTo(-length*1.15,.75,-length*.5,2.9,1,1.65); c.closePath(); c.fill();
-        glow(c, -1, 0, 4.5, color + '77'); c.restore();
-    }
+    // Combat uses animated plasma behind the unchanged hull. Shipyard keeps the full original art.
+    const art = engineArt(type, faction);
+    const inCombat = Boolean(u.engine);
+    if (inCombat) drawEnginePlasma(c,u,t,faction,quality);
     c.imageSmoothingEnabled = true;
     c.imageSmoothingQuality = 'high';
-    if (interceptorArtwork) {
-        // Preserve the 2:1 image ratio and center the solid hull, not the exhaust.
-        // Hull runs roughly from x=228 to x=1697 in the original 1774px image.
-        const width = 56.8;
+    if (art) {
+        const width = art.width;
         const height = width * sprite.naturalHeight / sprite.naturalWidth;
-        c.drawImage(sprite, -30.8, -height / 2, width, height);
-    } else if (frigateArtwork) {
-        // Match the previous frigate hull footprint, excluding baked engine plumes.
-        const width = 78.8;
-        const height = width * sprite.naturalHeight / sprite.naturalWidth;
-        c.drawImage(sprite, -42.6, -height / 2, width, height);
-    } else if (dreadArtwork) {
-        // Preserve the 3:1 artwork ratio and center the solid hull, not the baked exhaust.
-        const width = 96;
-        const height = width * sprite.naturalHeight / sprite.naturalWidth;
-        c.drawImage(sprite, -51.1, -height / 2, width, height);
-    } else if (flagshipArtwork) {
-        // Match the previous flagship hull width and center the hull, not its exhaust.
-        const width = 76;
-        const height = width * sprite.naturalHeight / sprite.naturalWidth;
-        c.drawImage(sprite, -41.2, -height / 2, width, height);
+        const cut = inCombat ? Math.round(sprite.naturalWidth * art.cut) : 0;
+        const fraction = cut / sprite.naturalWidth;
+        c.drawImage(sprite, cut, 0, sprite.naturalWidth-cut, sprite.naturalHeight,
+            art.left + width*fraction, -height/2, width*(1-fraction), height);
     } else {
         c.drawImage(sprite, -52, -32, 104, 64);
     }
@@ -3224,6 +3328,7 @@ const stars = Array.from({ length: 50 }, (_, i) => [rnd(i + 3) * W, rnd(i + 301)
 
 
 
+
 const cv = $('battlefield');
 const ctx = cv.getContext('2d');
 cv.width = W * 2;
@@ -3267,6 +3372,7 @@ let missionStart = -1;
 let lastInspect = 0;
 // Renderer-only heading history; never included in saved combat state.
 const combatHeadings = new Map();
+const engineHistory = new Map();
 let headingFrame = null;
 function frame(ms) {
     requestAnimationFrame(frame);
@@ -3282,6 +3388,7 @@ function frame(ms) {
         missionStart = m.start;
         selected = null;
         combatHeadings.clear();
+        engineHistory.clear();
         headingFrame = null;
     }
     region = background(m.i, region, bc);
@@ -3290,8 +3397,10 @@ function frame(ms) {
     positions = [...m.allies, ...m.enemies].map(u => position(u, m, t, quality));
     let map = Object.fromEntries(positions.map(u => [u.id, u]));
     const turnDt = headingFrame === null ? 0 : Math.min(.1, Math.max(0, (ms - headingFrame) / 1000));
+    const engineDt = headingFrame === null ? 0 : Math.max(0, (ms-headingFrame)/1000);
     headingFrame = ms;
     updateCombatHeadings(positions, map, m.events, combatHeadings, turnDt);
+    updateEngines(positions,engineHistory,ms/1000,engineDt,quality,region);
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.drawImage(bg, 0, 0, W, H);
     for (let [x, y, a] of stars) {
@@ -3317,6 +3426,7 @@ function frame(ms) {
     ctx.save();
     ctx.translate(view.x + Math.sin(ms * .1) * shake, view.y + Math.cos(ms * .12) * shake);
     ctx.scale(view.z, view.z);
+    drawEngineTrails(ctx,positions,ms/1000,quality,region);
     for (let e of m.events) {
         let a = map[e.a];
         let b = map[e.b];

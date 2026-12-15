@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { s, resetState, loadGame, persistGame } from '../src/state.js?v=9.5.5';
-import { buyTech, techRank, techCost, researchCatalog, commandBuffs } from '../src/research.js?v=9.5.5';
-import { power, legacyPower, researchPowerPreview } from '../src/fleet.js?v=9.5.5';
-import { startBattle, stepBattle } from '../src/combat.js?v=9.5.5';
-import { ability } from '../src/abilities.js?v=9.5.5';
-import { STEP } from '../src/config.js?v=9.5.5';
+import { s, resetState, loadGame, persistGame } from '../src/state.js?v=9.5.6';
+import { buyTech, techRank, techCost, researchCatalog, commandBuffs } from '../src/research.js?v=9.5.6';
+import { power, legacyPower, researchPowerPreview } from '../src/fleet.js?v=9.5.6';
+import { startBattle, stepBattle } from '../src/combat.js?v=9.5.6';
+import { ability } from '../src/abilities.js?v=9.5.6';
+import { STEP } from '../src/config.js?v=9.5.6';
 const t = 100000;
 const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-7, `${a} != ${b}`);
 globalThis.document = { getElementById: () => ({textContent:''}) };

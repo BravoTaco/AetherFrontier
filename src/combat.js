@@ -1,8 +1,8 @@
 // Battle lifecycle, targeting, projectile scheduling and damage resolution.
-import { s } from './state.js?v=9.5.5';
-import { STEP, MIN_BATTLE, MAX_BATTLE, VICTORY_MS, foe } from './config.js?v=9.5.5';
-import { unit, group, hostileFleet, normalizeFleet, legacyPower, applyShipResearch, alive, total, health } from './fleet.js?v=9.5.5';
-import { fmt, say } from './dom.js?v=9.5.5';
+import { s } from './state.js?v=9.5.6';
+import { STEP, MIN_BATTLE, MAX_BATTLE, VICTORY_MS, foe } from './config.js?v=9.5.6';
+import { unit, group, hostileFleet, normalizeFleet, legacyPower, applyShipResearch, alive, total, health } from './fleet.js?v=9.5.6';
+import { fmt, say } from './dom.js?v=9.5.6';
 export function startBattle(at, challenge = false, target = null) {
     let i = challenge ? (Number.isInteger(target) ? target : s.highest + 1) : s.sector;
     let boss = (i + 1) % 5 === 0;

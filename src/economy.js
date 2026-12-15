@@ -1,6 +1,6 @@
 // Resource costs and production. No DOM or rendering dependencies.
-import { s } from './state.js?v=9.5.5';
-import { catalog } from './config.js?v=9.5.5';
+import { s } from './state.js?v=9.5.6';
+import { catalog } from './config.js?v=9.5.6';
 export const costs = k => catalog[k].slice(0, 3).map(n => Math.ceil(n * catalog[k][3] ** s[k]));
 export const can = c => s.ore + 1e-8 >= c[0] && s.aether + 1e-8 >= c[1] && s.credits + 1e-8 >= c[2];
 export function pay(c) {

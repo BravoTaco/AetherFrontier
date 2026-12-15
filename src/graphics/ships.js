@@ -1,6 +1,7 @@
 // Textured raster sprites with animated engines, turrets and damage effects.
-import { poly, glow, line } from './primitives.js?v=9.5.5';
-import { SHIP_SPRITE_URLS } from './ship-assets.js?v=9.5.5';
+import { poly, glow, line } from './primitives.js?v=9.5.6';
+import { engineArt, drawEnginePlasma } from './engines.js?v=9.5.6';
+import { SHIP_SPRITE_URLS } from './ship-assets.js?v=9.5.6';
 const hulls = { flagship: [[30, 0], [12, -8], [-5, -11], [-24, -23], [-21, -7], [-31, -5], [-31, 5], [-21, 7], [-24, 23], [-5, 11], [12, 8]], fighter: [[23, 0], [4, -6], [-15, -18], [-12, -5], [-21, -3], [-21, 3], [-12, 5], [-15, 18], [4, 6]], frigate: [[33, 0], [22, -9], [3, -11], [-12, -19], [-26, -19], [-22, -9], [-32, -7], [-32, 7], [-22, 9], [-26, 19], [-12, 19], [3, 11], [22, 9]], dread: [[42, 0], [29, -13], [10, -16], [-10, -25], [-32, -22], [-30, -12], [-42, -9], [-42, 9], [-30, 12], [-32, 22], [-10, 25], [10, 16], [29, 13]] };
 function fallbackShip(c, u, t, enemy = false, quality = "high", region = -1) {
     let k = u.type;
@@ -62,12 +63,6 @@ function fallbackShip(c, u, t, enemy = false, quality = "high", region = -1) {
 
 // Keep the original procedural drawing as a fallback if an asset cannot load.
 const spriteImages = new Map();
-const spriteEngines = {
-    fighter: [[-20,-4,2],[-20,4,2]],
-    flagship: [[-31,-5,2.8],[-31,5,2.8]],
-    frigate: [[-32,-5,3],[-32,5,3],[-27,-15,2.2],[-27,15,2.2]],
-    dread: [[-42,-10,3.3],[-44,0,3.6],[-42,10,3.3],[-32,-20,2.3],[-32,20,2.3]]
-};
 export function preloadShipSprites() {
     return Promise.all(Object.entries(SHIP_SPRITE_URLS).flatMap(([faction, ships]) =>
         Object.entries(ships).map(([type, url]) => new Promise(resolve => {
@@ -94,40 +89,19 @@ export function ship(c, u, t, enemy = false, quality = 'high', region = -1) {
     const dreadArtwork = type === "dread";
     const flagshipArtwork = type === "flagship" && faction === "allied";
     const integratedArtwork = interceptorArtwork || frigateArtwork || dreadArtwork || flagshipArtwork;
-    // Other ships use separately animated exhaust.
-    for (const [x, y, radius] of (integratedArtwork ? [] : spriteEngines[type])) {
-        const length = (quality === 'calm' ? 9 : 15 + 6 * Math.sin(t * 15 + y + u.x)) * (radius / 2.7);
-        c.save(); c.translate(x, y); c.scale(1, radius / 2.7);
-        const plume = c.createLinearGradient(-length * 1.65, 0, 1, 0);
-        plume.addColorStop(0, 'transparent'); plume.addColorStop(.42, color + '22');
-        plume.addColorStop(.75, color + 'aa'); plume.addColorStop(.95, '#f4ffff'); plume.addColorStop(1, '#ffffff');
-        c.fillStyle = plume;
-        c.beginPath(); c.moveTo(1,-1.65); c.bezierCurveTo(-length*.5,-2.9,-length*1.15,-.75,-length*1.65,0); c.bezierCurveTo(-length*1.15,.75,-length*.5,2.9,1,1.65); c.closePath(); c.fill();
-        glow(c, -1, 0, 4.5, color + '77'); c.restore();
-    }
+    // Combat uses animated plasma behind the unchanged hull. Shipyard keeps the full original art.
+    const art = engineArt(type, faction);
+    const inCombat = Boolean(u.engine);
+    if (inCombat) drawEnginePlasma(c,u,t,faction,quality);
     c.imageSmoothingEnabled = true;
     c.imageSmoothingQuality = 'high';
-    if (interceptorArtwork) {
-        // Preserve the 2:1 image ratio and center the solid hull, not the exhaust.
-        // Hull runs roughly from x=228 to x=1697 in the original 1774px image.
-        const width = 56.8;
+    if (art) {
+        const width = art.width;
         const height = width * sprite.naturalHeight / sprite.naturalWidth;
-        c.drawImage(sprite, -30.8, -height / 2, width, height);
-    } else if (frigateArtwork) {
-        // Match the previous frigate hull footprint, excluding baked engine plumes.
-        const width = 78.8;
-        const height = width * sprite.naturalHeight / sprite.naturalWidth;
-        c.drawImage(sprite, -42.6, -height / 2, width, height);
-    } else if (dreadArtwork) {
-        // Preserve the 3:1 artwork ratio and center the solid hull, not the baked exhaust.
-        const width = 96;
-        const height = width * sprite.naturalHeight / sprite.naturalWidth;
-        c.drawImage(sprite, -51.1, -height / 2, width, height);
-    } else if (flagshipArtwork) {
-        // Match the previous flagship hull width and center the hull, not its exhaust.
-        const width = 76;
-        const height = width * sprite.naturalHeight / sprite.naturalWidth;
-        c.drawImage(sprite, -41.2, -height / 2, width, height);
+        const cut = inCombat ? Math.round(sprite.naturalWidth * art.cut) : 0;
+        const fraction = cut / sprite.naturalWidth;
+        c.drawImage(sprite, cut, 0, sprite.naturalWidth-cut, sprite.naturalHeight,
+            art.left + width*fraction, -height/2, width*(1-fraction), height);
     } else {
         c.drawImage(sprite, -52, -32, 104, 64);
     }

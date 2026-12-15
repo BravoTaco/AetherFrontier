@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { weaponStyle, weaponColor, muzzlePoints, weapon, weaponImpact } from '../src/graphics/effects.js?v=9.5.5';
+import { weaponStyle, weaponColor, muzzlePoints, weapon, weaponImpact } from '../src/graphics/effects.js?v=9.5.6';
 const ship = { id:'A1', type:'fighter', x:100,y:100,k:1,angle:0 };
 const target = {id:'E1',x:300,y:130,k:1};
 function record(draw) {

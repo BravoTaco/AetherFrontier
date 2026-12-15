@@ -1,6 +1,6 @@
 // Seeded visual fighter routes and slower frigate approaches.
-import { classes } from '../config.js?v=9.5.5';
-import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.5';
+import { classes } from '../config.js?v=9.5.6';
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.6';
 let routeEpoch = null;
 let routeCache = new Map();
 function fighterRoute(age, i, e, formationX, formationY, epoch) {

@@ -1,6 +1,6 @@
 // Localized energy fields. Events describe real absorbed damage; rendering never changes stats.
-import { T, clamp, mix, rnd } from './math.js?v=9.5.5';
-import { glow, line, poly } from './primitives.js?v=9.5.5';
+import { T, clamp, mix, rnd } from './math.js?v=9.5.6';
+import { glow, line, poly } from './primitives.js?v=9.5.6';
 
 export const SHIELD_HIT_MS = 480;
 export const SHIELD_BREAK_MS = 780;

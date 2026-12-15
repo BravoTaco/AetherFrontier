@@ -1,17 +1,18 @@
 // Canvas rendering, camera, visual quality and ship inspection.
-import { s } from '../state.js?v=9.5.5';
-import { $, fmt } from '../dom.js?v=9.5.5';
-import { health } from '../fleet.js?v=9.5.5';
-import { foe, VICTORY_MS } from '../config.js?v=9.5.5';
-import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.5';
-import { glow, line, poly } from './primitives.js?v=9.5.5';
-import { position } from './movement.js?v=9.5.5';
-import { updateCombatHeadings } from './heading.js?v=9.5.5';
-import { ship, preloadShipSprites } from './ships.js?v=9.5.5';
-import { weapon, weaponImpact } from './effects.js?v=9.5.5';
-import { shieldField, shieldImpact, shieldRecharge, shieldVisualState } from './shields.js?v=9.5.5';
-import { destruction, preloadExplosion } from './explosions.js?v=9.5.5';
-import { background, stars } from './background.js?v=9.5.5';
+import { s } from '../state.js?v=9.5.6';
+import { $, fmt } from '../dom.js?v=9.5.6';
+import { health } from '../fleet.js?v=9.5.6';
+import { foe, VICTORY_MS } from '../config.js?v=9.5.6';
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.6';
+import { glow, line, poly } from './primitives.js?v=9.5.6';
+import { position } from './movement.js?v=9.5.6';
+import { updateEngines, drawEngineTrails } from './engines.js?v=9.5.6';
+import { updateCombatHeadings } from './heading.js?v=9.5.6';
+import { ship, preloadShipSprites } from './ships.js?v=9.5.6';
+import { weapon, weaponImpact } from './effects.js?v=9.5.6';
+import { shieldField, shieldImpact, shieldRecharge, shieldVisualState } from './shields.js?v=9.5.6';
+import { destruction, preloadExplosion } from './explosions.js?v=9.5.6';
+import { background, stars } from './background.js?v=9.5.6';
 const cv = $('battlefield');
 const ctx = cv.getContext('2d');
 cv.width = W * 2;
@@ -55,6 +56,7 @@ let missionStart = -1;
 let lastInspect = 0;
 // Renderer-only heading history; never included in saved combat state.
 const combatHeadings = new Map();
+const engineHistory = new Map();
 let headingFrame = null;
 function frame(ms) {
     requestAnimationFrame(frame);
@@ -70,6 +72,7 @@ function frame(ms) {
         missionStart = m.start;
         selected = null;
         combatHeadings.clear();
+        engineHistory.clear();
         headingFrame = null;
     }
     region = background(m.i, region, bc);
@@ -78,8 +81,10 @@ function frame(ms) {
     positions = [...m.allies, ...m.enemies].map(u => position(u, m, t, quality));
     let map = Object.fromEntries(positions.map(u => [u.id, u]));
     const turnDt = headingFrame === null ? 0 : Math.min(.1, Math.max(0, (ms - headingFrame) / 1000));
+    const engineDt = headingFrame === null ? 0 : Math.max(0, (ms-headingFrame)/1000);
     headingFrame = ms;
     updateCombatHeadings(positions, map, m.events, combatHeadings, turnDt);
+    updateEngines(positions,engineHistory,ms/1000,engineDt,quality,region);
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.drawImage(bg, 0, 0, W, H);
     for (let [x, y, a] of stars) {
@@ -105,6 +110,7 @@ function frame(ms) {
     ctx.save();
     ctx.translate(view.x + Math.sin(ms * .1) * shake, view.y + Math.cos(ms * .12) * shake);
     ctx.scale(view.z, view.z);
+    drawEngineTrails(ctx,positions,ms/1000,quality,region);
     for (let e of m.events) {
         let a = map[e.a];
         let b = map[e.b];
