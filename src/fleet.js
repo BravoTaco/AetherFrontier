@@ -1,8 +1,33 @@
 // Fleet power, individual ship stats, squadron grouping and fleet construction.
-import { s } from './state.js';
-import { classes, foe, enemyPlan } from './config.js';
+import { s } from './state.js?v=9.5.0';
+import { shipBuffs } from './research.js?v=9.5.0';
+import { classes, foe, enemyPlan } from './config.js?v=9.5.0';
 export const basePower = () => 10 + s.fighter * 12 + s.frigate * 45 + s.dread * 180;
-export const power = () => Math.floor(basePower() * 1.12 ** s.research);
+// Legacy research defines the unmodified fleet budget; new bonuses are
+// applied after normalization, so the normalization cannot cancel them.
+export const legacyPower = (rank = s.research) => Math.floor(basePower() * 1.12 ** rank);
+export function powerAt(rank = s.research) {
+    let hp = 0, buffedHp = 0, dps = 0, buffedDps = 0;
+    for (const [type, count] of [['flagship', 1], ['fighter', s.fighter], ['frigate', s.frigate], ['dread', s.dread]]) {
+        const k = classes[type], p = k.p * count, b = shipBuffs(type);
+        hp += p * (k.h + k.sh);
+        buffedHp += p * (k.h * b.hull + k.sh * b.shield);
+        dps += p * k.damage;
+        buffedDps += p * k.damage * b.damage;
+    }
+    // Equivalent power balances offensive and defensive capacity; abilities are tactical, not rating bonuses.
+    return Math.floor(legacyPower(rank) * Math.sqrt(buffedHp / hp * buffedDps / dps) + 1e-9);
+}
+export const power = () => powerAt();
+export function applyShipResearch(units) {
+    for (const u of units) {
+        const b = shipBuffs(u.type);
+        u.hp = u.maxHp *= b.hull;
+        u.shield = u.maxShield *= b.shield;
+        u.damage *= b.damage;
+        u.p *= Math.sqrt(b.damage * (classes[u.type].h * b.hull + classes[u.type].sh * b.shield) / (classes[u.type].h + classes[u.type].sh));
+    }
+}
 export const recommended = () => {
     let i = s.highest + 1;
     while (i < 200 && foe(i + 1).power <= power())

@@ -409,7 +409,7 @@ small,.muted {
   transform:translateX(-50%);
   width:min(100%,840px);
   display:grid;
-  grid-template-columns:repeat(5,minmax(0,1fr));
+  grid-template-columns:repeat(6,minmax(0,1fr));
   gap:2px;
   padding:5px 6px calc(6px + env(safe-area-inset-bottom));
   background:#0c1722f5;
@@ -742,6 +742,29 @@ body { overflow-x: clip; touch-action: pan-y; }
   .nav button { flex-direction: row; min-height: 38px; gap: 6px; }
   .nav svg { width: 18px; height: 18px; }
 }
+
+/* Research: dark alloy, turquoise technology and gold credit accents. */
+.tech-bank { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:16px; border:1px solid #746044; border-radius:10px; background:linear-gradient(125deg,#25251f,#111e2b 70%); }
+.tech-bank b { display:block; color:var(--gold); font-size:30px; overflow-wrap:anywhere; }
+.tech-bank small { display:block; }
+.tech-bank>div { min-width:0; }
+.tech-total { color:var(--cyan); text-align:right; font-size:11px; }
+.tech-grid { display:grid; gap:9px; grid-template-columns:minmax(0,1fr); }
+.tech-card { min-width:0; padding:12px; background:linear-gradient(145deg,#132630,var(--panel) 72%); border:1px solid #30505a; border-radius:9px; }
+.tech-head { display:flex; gap:9px; align-items:center; }
+.tech-head>div { flex:1; min-width:0; }
+.tech-head small { display:block; }
+.tech-symbol { display:grid; place-items:center; flex:none; width:34px; height:40px; border:1px solid #346762; border-radius:7px; background:#153438; color:var(--cyan); font-size:22px; }
+.tech-rank { flex:none; color:var(--gold); font-size:10px; font-weight:700; }
+.tech-effects { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:11px 0; padding:9px; background:#0b1722; border:1px solid var(--line); border-radius:6px; }
+.tech-effects>div { min-width:0; }
+.tech-effects strong { display:block; font-size:12px; line-height:1.4; overflow-wrap:anywhere; }
+.tech-effects>div:last-child strong { color:var(--cyan); }
+.tech-buy { width:100%; min-height:44px; border-color:#7e6b45; background:linear-gradient(110deg,#302b20,#202a30); color:var(--gold); overflow-wrap:anywhere; }
+.tech-buy:not(:disabled):hover { border-color:var(--gold); }
+@media(min-width:700px) { .tech-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:360px) { .nav button { font-size:9px; } .tech-card { padding:9px; } }
+@media(orientation:landscape) and (max-height:500px) and (max-width:650px) { .nav button { flex-direction:column; gap:2px; font-size:9px; } .nav svg { width:15px; height:15px; } }
 
 </style>
  </head>
@@ -1238,7 +1261,7 @@ body { overflow-x: clip; touch-action: pan-y; }
       </div>
       <div class="upgrade-copy">
        <strong>
-        Fleet research
+        Fleet engineering
         <span class="quantity" id="researchCount">
         </span>
        </strong>
@@ -1254,6 +1277,13 @@ body { overflow-x: clip; touch-action: pan-y; }
      <small class="note">
       New ships deploy next battle. Extra ships join squadrons. Repairs are automatic.
      </small>
+    </section>
+    <section class="screen" hidden id="research">
+     <div class="section-head"><div><div class="eyebrow">AETHER TECHNOLOGY / DEVELOPMENT</div><h2>Research</h2></div></div>
+     <div class="tech-bank"><div><div class="eyebrow">AVAILABLE CREDITS</div><b id="techCredits">0</b><small>Credits only · permanent upgrades</small></div><div class="tech-total" id="techTotal">0 ranks unlocked</div></div>
+     <p class="note">Fleet and ship bonuses apply at the next battle. Commander bonuses apply to the next ability activation. Existing cooldowns do not change.</p>
+     <div id="techList"></div>
+     <p class="note">Research costs grow by 65% each rank. Ship and fleet bonuses multiply together; each individual track adds its stated bonus per rank. Fleet engineering in the Shipyard remains separate.</p>
     </section>
     <section class="screen" hidden="" id="mission">
      <div class="section-head">
@@ -1389,7 +1419,7 @@ body { overflow-x: clip; touch-action: pan-y; }
       </button>
      </div>
      <small class="note">
-      Aether Frontier · V9.4.6 · Web edition
+      Aether Frontier · V9.5.0 · Web edition
      </small>
     </section>
    </div>
@@ -1424,6 +1454,9 @@ body { overflow-x: clip; touch-action: pan-y; }
       Shipyard
      </span>
     </button>
+    <button aria-pressed="false" data-tab="research">
+     <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24"><path d="M9 3h6M10 3v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8M10 18h.1M14 18h.1"/></svg><span>Research</span>
+    </button>
     <button aria-pressed="false" class="" data-tab="mission">
      <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24">
       <circle cx="12" cy="12" r="8">
@@ -1455,7 +1488,7 @@ body { overflow-x: clip; touch-action: pan-y; }
 // ===== src/state.js =====
 // The single authoritative game state and save format.
 const KEY = 'aether-frontier-v1';
-const fresh = () => ({ ore: 0, aether: 0, credits: 0, drone: 0, refinery: 0, trade: 0, laser: 0, research: 0, fighter: 0, frigate: 0, dread: 0, xp: 0, unlocked: 0, sector: 0, mission: null, refineryOn: true, tradeOn: true, last: Date.now(), version: 7, kills: 0, queued: false, challengeTarget: null, highest: 0, losses: 0, stance: "balanced", cooldowns: {}, battleSeconds: 12 });
+const fresh = () => ({ ore: 0, aether: 0, credits: 0, drone: 0, refinery: 0, trade: 0, laser: 0, research: 0, tech: {}, fighter: 0, frigate: 0, dread: 0, xp: 0, unlocked: 0, sector: 0, mission: null, refineryOn: true, tradeOn: true, last: Date.now(), version: 7, kills: 0, queued: false, challengeTarget: null, highest: 0, losses: 0, stance: "balanced", cooldowns: {}, battleSeconds: 12 });
 let s = fresh();
 let storage = true;
 function loadGame() {
@@ -1572,12 +1605,85 @@ function produce(dt) {
 }
 
 
+// ===== src/research.js =====
+// Permanent, credit-only research. Ranks are additive within each track.
+
+const researchCatalog = {
+    weapons: { name: 'Aether weapon systems', group: 'Fleet systems', icon: '✦', base: 350, growth: 1.65, max: 100, step: .05, description: 'All allied weapon damage' },
+    armor: { name: 'Composite armor', group: 'Fleet systems', icon: '⬡', base: 300, growth: 1.65, max: 100, step: .05, description: 'All allied hull capacity' },
+    shields: { name: 'Aether shield matrices', group: 'Fleet systems', icon: '◈', base: 300, growth: 1.65, max: 100, step: .05, description: 'All allied shield capacity' },
+    flagship: { name: 'Flagship core', group: 'Ship specializations', icon: '△', base: 250, growth: 1.65, max: 100, step: .12, description: 'Flagship damage, hull and shields' },
+    fighter: { name: 'Interceptor systems', group: 'Ship specializations', icon: '➤', base: 400, growth: 1.65, max: 100, step: .08, description: 'Interceptor damage, hull and shields' },
+    frigate: { name: 'Frigate systems', group: 'Ship specializations', icon: '➤', base: 650, growth: 1.65, max: 100, step: .08, description: 'Frigate damage, hull and shields' },
+    dread: { name: 'Dreadnought systems', group: 'Ship specializations', icon: '➤', base: 1000, growth: 1.65, max: 100, step: .08, description: 'Dreadnought damage, hull and shields' },
+    cooldown: { name: 'Command optimization', group: 'Commander skills', icon: '◷', base: 500, growth: 1.65, max: 20, step: .025, description: 'All commander ability cooldowns' },
+    potency: { name: 'Aether tactics', group: 'Commander skills', icon: 'ϟ', base: 600, growth: 1.65, max: 20, step: .05, description: 'Overcharge bonus, shield restoration and barrage damage' }
+};
+function techRank(key) {
+    const def = researchCatalog[key];
+    const n = s.tech?.[key];
+    return def && Number.isFinite(n) ? Math.max(0, Math.min(def.max, Math.floor(n))) : 0;
+}
+function techCost(key) {
+    const def = Object.hasOwn(researchCatalog, key) ? researchCatalog[key] : null;
+    if (!def || techRank(key) >= def.max) return Infinity;
+    return Math.ceil(def.base * def.growth ** techRank(key));
+}
+function buyTech(key) {
+    const cost = techCost(key);
+    if (!Number.isFinite(cost) || !Number.isFinite(s.credits) || s.credits < cost) return false;
+    const next = techRank(key) + 1;
+    if (!s.tech || typeof s.tech !== 'object' || Array.isArray(s.tech)) s.tech = {};
+    s.credits -= cost;
+    s.tech[key] = next;
+    return true;
+}
+function shipBuffs(type) {
+    const spec = 1 + techRank(type) * researchCatalog[type].step;
+    return {
+        damage: spec * (1 + techRank('weapons') * .05),
+        hull: spec * (1 + techRank('armor') * .05),
+        shield: spec * (1 + techRank('shields') * .05)
+    };
+}
+function commandBuffs(rank = techRank('potency'), cooldown = techRank('cooldown')) {
+    const potency = 1 + rank * .05;
+    return { cooldown: 1 - cooldown * .025, overcharge: 1 + .65 * potency,
+        restore: Math.min(1, .55 + rank * .02), barrage: .13 * potency };
+}
+
+
 // ===== src/fleet.js =====
 // Fleet power, individual ship stats, squadron grouping and fleet construction.
 
 
+
 const basePower = () => 10 + s.fighter * 12 + s.frigate * 45 + s.dread * 180;
-const power = () => Math.floor(basePower() * 1.12 ** s.research);
+// Legacy research defines the unmodified fleet budget; new bonuses are
+// applied after normalization, so the normalization cannot cancel them.
+const legacyPower = (rank = s.research) => Math.floor(basePower() * 1.12 ** rank);
+function powerAt(rank = s.research) {
+    let hp = 0, buffedHp = 0, dps = 0, buffedDps = 0;
+    for (const [type, count] of [['flagship', 1], ['fighter', s.fighter], ['frigate', s.frigate], ['dread', s.dread]]) {
+        const k = classes[type], p = k.p * count, b = shipBuffs(type);
+        hp += p * (k.h + k.sh);
+        buffedHp += p * (k.h * b.hull + k.sh * b.shield);
+        dps += p * k.damage;
+        buffedDps += p * k.damage * b.damage;
+    }
+    // Equivalent power balances offensive and defensive capacity; abilities are tactical, not rating bonuses.
+    return Math.floor(legacyPower(rank) * Math.sqrt(buffedHp / hp * buffedDps / dps) + 1e-9);
+}
+const power = () => powerAt();
+function applyShipResearch(units) {
+    for (const u of units) {
+        const b = shipBuffs(u.type);
+        u.hp = u.maxHp *= b.hull;
+        u.shield = u.maxShield *= b.shield;
+        u.damage *= b.damage;
+        u.p *= Math.sqrt(b.damage * (classes[u.type].h * b.hull + classes[u.type].sh * b.shield) / (classes[u.type].h + classes[u.type].sh));
+    }
+}
 const recommended = () => {
     let i = s.highest + 1;
     while (i < 200 && foe(i + 1).power <= power())
@@ -1634,7 +1740,8 @@ function startBattle(at, challenge = false, target = null) {
             allies.push(unit(type, w, allies.length, false, mult));
     let ep = foe(i).power * (i === 0 ? .68 : 1);
     let enemies = hostileFleet(i, ep);
-    normalizeFleet(allies, power());
+    normalizeFleet(allies, legacyPower());
+    applyShipResearch(allies);
     normalizeFleet(enemies, ep);
     for (let a of [...allies, ...enemies])
         a.next = at + 1000 + (+a.id.slice(1) % 3) * 500;
@@ -1735,7 +1842,7 @@ function stepBattle(m, at) {
             continue;
         let n = Math.floor((at - m.start) / 500) + (+a.id.slice(1)) * 7 + m.i * 3 + (friendly ? 0 : 5);
         let crit = n % 11 === 0;
-        let d = a.damage * (crit ? 1.25 : 1) * (friendly && at < m.boostUntil ? 1.65 : 1) * (!friendly && m.phase === 2 ? 1.15 : 1) * (!friendly && at < m.braceUntil ? .55 : 1) * (.65 + .35 * a.hp / a.maxHp);
+        let d = a.damage * (crit ? 1.25 : 1) * (friendly && at < m.boostUntil ? (m.overchargeMultiplier ?? 1.65) : 1) * (!friendly && m.phase === 2 ? 1.15 : 1) * (!friendly && at < m.braceUntil ? .55 : 1) * (.65 + .35 * a.hp / a.maxHp);
         launch(m, a, b, d, at, crit ? 'crit' : a.type);
         a.next = at + a.cd;
     }
@@ -1872,20 +1979,23 @@ function renderEconomy() {
 
 
 
+
 function ability(k, now) {
     let m = s.mission;
     if (!m || m.result || now < (s.cooldowns[k] || 0))
         return;
     let cd = { boost: 22000, brace: 20000, barrage: 28000 }[k];
-    s.cooldowns[k] = now + cd;
+    const buff = commandBuffs();
+    s.cooldowns[k] = now + Math.round(cd * buff.cooldown);
     if (k === 'boost') {
         m.boostUntil = now + 5000;
+        m.overchargeMultiplier = buff.overcharge;
         say('Weapons overcharged for 5 seconds.');
     }
     else if (k === 'brace') {
         m.braceUntil = now + 5000;
         for (let a of alive(m.allies))
-            a.shield = Math.min(a.maxShield, a.shield + a.maxShield * .55);
+            a.shield = Math.min(a.maxShield, a.shield + a.maxShield * buff.restore);
         say('Shields restored; incoming damage reduced for 5 seconds.');
     }
     else {
@@ -1893,8 +2003,47 @@ function ability(k, now) {
         let targets = alive(m.enemies);
         if (a)
             for (let b of targets)
-                launch(m, a, b, power() * .13 / targets.length, now, 'barrage', m.next + STEP);
+                launch(m, a, b, power() * buff.barrage / targets.length, now, 'barrage', m.next + STEP);
         say('Orbital barrage deployed.');
+    }
+}
+
+
+// ===== src/research-ui.js =====
+// Research screen: build cards once, update live prices and bonuses without replacing controls.
+
+
+
+const researchPercent = n => Number((n * 100).toFixed(1)) + '%';
+function techEffect(key, rank) {
+    const def = researchCatalog[key];
+    if (key === 'cooldown') return '−' + researchPercent(rank * def.step) + ' cooldown';
+    if (key === 'potency') {
+        const b = commandBuffs(rank, 0);
+        return '+' + researchPercent(b.overcharge - 1) + ' overcharge · ' + researchPercent(b.restore) + ' shield restore · ' + researchPercent(b.barrage) + ' barrage';
+    }
+    return '+' + researchPercent(rank * def.step);
+}
+function bindResearch(act) {
+    const groups = ['Fleet systems', 'Ship specializations', 'Commander skills'];
+    $('techList').innerHTML = groups.map(group => `<h3 class="list-heading">${group}</h3><div class="tech-grid">${Object.entries(researchCatalog).filter(([, d]) => d.group === group).map(([k,d]) => `<article class="tech-card"><div class="tech-head"><span class="tech-symbol" aria-hidden="true">${d.icon}</span><div><h3>${d.name}</h3><small>${d.description}</small></div><span class="tech-rank" id="tech-rank-${k}"></span></div><div class="tech-effects"><div><small>Current</small><strong id="tech-now-${k}"></strong></div><div><small>Next rank</small><strong id="tech-next-${k}"></strong></div></div><button class="tech-buy" data-tech="${k}" aria-label="Research ${d.name}"></button></article>`).join('')}</div>`).join('');
+    document.querySelectorAll('[data-tech]').forEach(button => button.onclick = () => act(() => {
+        const key = button.dataset.tech;
+        if (buyTech(key)) say(researchCatalog[key].name + ' · rank ' + techRank(key) + ' researched.');
+    }));
+}
+function renderResearch() {
+    $('techCredits').textContent = fmt(s.credits);
+    $('techTotal').textContent = Object.keys(researchCatalog).reduce((n,k) => n + techRank(k), 0) + ' ranks unlocked';
+    for (const [key, def] of Object.entries(researchCatalog)) {
+        const rank = techRank(key), cost = techCost(key), maxed = rank >= def.max;
+        const button = document.querySelector('[data-tech="' + key + '"]');
+        if (!button) continue;
+        $('tech-rank-' + key).textContent = 'RANK ' + rank;
+        $('tech-now-' + key).textContent = techEffect(key, rank);
+        $('tech-next-' + key).textContent = maxed ? 'Maximum' : techEffect(key, rank+1);
+        button.disabled = maxed || s.credits < cost;
+        button.textContent = maxed ? 'Fully researched' : 'Research · ' + (cost < 1e15 ? cost.toLocaleString('en-US') : cost.toExponential(3)) + ' cr';
     }
 }
 
@@ -1909,10 +2058,12 @@ function ability(k, now) {
 
 
 
+
 function render() {
     for (let k of ['ore', 'aether', 'credits'])
         $(k).textContent = fmt(s[k]);
     renderEconomy();
+    renderResearch();
     $('level').textContent = 'LVL ' + level();
     $('rank').textContent = fmt(s.xp) + ' XP';
     $('mine').textContent = 'Mine +' + (3 + s.laser * 3) + ' ore';
@@ -1926,7 +2077,7 @@ function render() {
         b.disabled = !can(c);
     }
     $('power').textContent = fmt(power());
-    $('researchGain').textContent = 'Next level: +' + fmt(Math.floor(basePower() * 1.12 ** (s.research + 1)) - power()) + ' power';
+    $('researchGain').textContent = 'Next level: +' + fmt(powerAt(s.research + 1) - power()) + ' power';
     $('fleetSummary').textContent = fmt(1 + s.fighter + s.frigate + s.dread) + ' ships · ' + fmt(power()) + ' power';
     $('visualCount').textContent = 'Up to 31 deployed formations';
     let m = s.mission;
@@ -2004,6 +2155,7 @@ function bindUI({ tick, save }) {
         render();
         save();
     }
+    bindResearch(act);
     $('refineryToggle').onclick = () => act(() => {
         s.refineryOn = !s.refineryOn;
         say('Refineries ' + (s.refineryOn ? 'enabled.' : 'paused. Ore is no longer consumed automatically.'));

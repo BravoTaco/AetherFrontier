@@ -21,7 +21,7 @@ function visit(file) {
 visit(resolve(root, 'src/main.js'));
 const css = readFileSync(resolve(root, 'styles/game.css'), 'utf8');
 const html = readFileSync(resolve(root, 'index.html'), 'utf8')
-    .replace(/<link[^>]*href="styles\/game\.css"[^>]*>/, () => `<style>\n${css}\n</style>`)
+    .replace(/<link[^>]*href="styles\/game\.css(?:\?[^\"]*)?"[^>]*>/, () => `<style>\n${css}\n</style>`)
     .replace(/<script[^>]*src="src\/main\.js(?:\?[^"]*)?"[^>]*>\s*<\/script>/, () => `<script>\n(()=>{\n${chunks.join('\n\n')}\n})();\n</script>`);
 if (!html.includes('===== src/main.js =====')) throw new Error('Could not locate the entry script');
 mkdirSync(resolve(root,'dist'),{recursive:true});

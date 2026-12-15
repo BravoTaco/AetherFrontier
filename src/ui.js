@@ -1,16 +1,18 @@
 // Main management interface and player input.
-import { s, clock, resetState } from './state.js';
-import { $, fmt, say } from './dom.js';
-import { foe, enemyPlan } from './config.js';
-import { power, basePower, recommended, level, alive, health } from './fleet.js';
-import { costs, can, pay } from './economy.js';
-import { costText, renderEconomy } from './economy-ui.js';
-import { startBattle } from './combat.js';
-import { ability } from './abilities.js';
+import { s, clock, resetState } from './state.js?v=9.5.0';
+import { $, fmt, say } from './dom.js?v=9.5.0';
+import { foe, enemyPlan } from './config.js?v=9.5.0';
+import { power, powerAt, recommended, level, alive, health } from './fleet.js?v=9.5.0';
+import { costs, can, pay } from './economy.js?v=9.5.0';
+import { costText, renderEconomy } from './economy-ui.js?v=9.5.0';
+import { startBattle } from './combat.js?v=9.5.0';
+import { ability } from './abilities.js?v=9.5.0';
+import { bindResearch, renderResearch } from './research-ui.js?v=9.5.0';
 export function render() {
     for (let k of ['ore', 'aether', 'credits'])
         $(k).textContent = fmt(s[k]);
     renderEconomy();
+    renderResearch();
     $('level').textContent = 'LVL ' + level();
     $('rank').textContent = fmt(s.xp) + ' XP';
     $('mine').textContent = 'Mine +' + (3 + s.laser * 3) + ' ore';
@@ -24,7 +26,7 @@ export function render() {
         b.disabled = !can(c);
     }
     $('power').textContent = fmt(power());
-    $('researchGain').textContent = 'Next level: +' + fmt(Math.floor(basePower() * 1.12 ** (s.research + 1)) - power()) + ' power';
+    $('researchGain').textContent = 'Next level: +' + fmt(powerAt(s.research + 1) - power()) + ' power';
     $('fleetSummary').textContent = fmt(1 + s.fighter + s.frigate + s.dread) + ' ships · ' + fmt(power()) + ' power';
     $('visualCount').textContent = 'Up to 31 deployed formations';
     let m = s.mission;
@@ -102,6 +104,7 @@ export function bindUI({ tick, save }) {
         render();
         save();
     }
+    bindResearch(act);
     $('refineryToggle').onclick = () => act(() => {
         s.refineryOn = !s.refineryOn;
         say('Refineries ' + (s.refineryOn ? 'enabled.' : 'paused. Ore is no longer consumed automatically.'));

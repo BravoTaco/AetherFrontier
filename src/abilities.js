@@ -1,23 +1,26 @@
 // Commander abilities and cooldowns.
-import { s } from './state.js';
-import { STEP } from './config.js';
-import { alive, power } from './fleet.js';
-import { launch } from './combat.js';
-import { say } from './dom.js';
+import { s } from './state.js?v=9.5.0';
+import { STEP } from './config.js?v=9.5.0';
+import { commandBuffs } from './research.js?v=9.5.0';
+import { alive, power } from './fleet.js?v=9.5.0';
+import { launch } from './combat.js?v=9.5.0';
+import { say } from './dom.js?v=9.5.0';
 export function ability(k, now) {
     let m = s.mission;
     if (!m || m.result || now < (s.cooldowns[k] || 0))
         return;
     let cd = { boost: 22000, brace: 20000, barrage: 28000 }[k];
-    s.cooldowns[k] = now + cd;
+    const buff = commandBuffs();
+    s.cooldowns[k] = now + Math.round(cd * buff.cooldown);
     if (k === 'boost') {
         m.boostUntil = now + 5000;
+        m.overchargeMultiplier = buff.overcharge;
         say('Weapons overcharged for 5 seconds.');
     }
     else if (k === 'brace') {
         m.braceUntil = now + 5000;
         for (let a of alive(m.allies))
-            a.shield = Math.min(a.maxShield, a.shield + a.maxShield * .55);
+            a.shield = Math.min(a.maxShield, a.shield + a.maxShield * buff.restore);
         say('Shields restored; incoming damage reduced for 5 seconds.');
     }
     else {
@@ -25,7 +28,7 @@ export function ability(k, now) {
         let targets = alive(m.enemies);
         if (a)
             for (let b of targets)
-                launch(m, a, b, power() * .13 / targets.length, now, 'barrage', m.next + STEP);
+                launch(m, a, b, power() * buff.barrage / targets.length, now, 'barrage', m.next + STEP);
         say('Orbital barrage deployed.');
     }
 }

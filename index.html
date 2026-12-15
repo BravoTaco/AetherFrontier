@@ -7,7 +7,7 @@
   <title>
    Aether Frontier | Command
   </title>
-  <link href="styles/game.css" rel="stylesheet"/>
+  <link href="styles/game.css?v=9.5.0" rel="stylesheet"/>
  </head>
  <body>
   <main class="game-shell">
@@ -502,7 +502,7 @@
       </div>
       <div class="upgrade-copy">
        <strong>
-        Fleet research
+        Fleet engineering
         <span class="quantity" id="researchCount">
         </span>
        </strong>
@@ -518,6 +518,13 @@
      <small class="note">
       New ships deploy next battle. Extra ships join squadrons. Repairs are automatic.
      </small>
+    </section>
+    <section class="screen" hidden id="research">
+     <div class="section-head"><div><div class="eyebrow">AETHER TECHNOLOGY / DEVELOPMENT</div><h2>Research</h2></div></div>
+     <div class="tech-bank"><div><div class="eyebrow">AVAILABLE CREDITS</div><b id="techCredits">0</b><small>Credits only · permanent upgrades</small></div><div class="tech-total" id="techTotal">0 ranks unlocked</div></div>
+     <p class="note">Fleet and ship bonuses apply at the next battle. Commander bonuses apply to the next ability activation. Existing cooldowns do not change.</p>
+     <div id="techList"></div>
+     <p class="note">Research costs grow by 65% each rank. Ship and fleet bonuses multiply together; each individual track adds its stated bonus per rank. Fleet engineering in the Shipyard remains separate.</p>
     </section>
     <section class="screen" hidden="" id="mission">
      <div class="section-head">
@@ -653,7 +660,7 @@
       </button>
      </div>
      <small class="note">
-      Aether Frontier · V9.4.6 · Web edition
+      Aether Frontier · V9.5.0 · Web edition
      </small>
     </section>
    </div>
@@ -688,6 +695,9 @@
       Shipyard
      </span>
     </button>
+    <button aria-pressed="false" data-tab="research">
+     <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewBox="0 0 24 24"><path d="M9 3h6M10 3v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8M10 18h.1M14 18h.1"/></svg><span>Research</span>
+    </button>
     <button aria-pressed="false" class="" data-tab="mission">
      <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" viewbox="0 0 24 24">
       <circle cx="12" cy="12" r="8">
@@ -714,7 +724,7 @@
     </button>
    </nav>
   </main>
-  <script src="src/main.js?v=9.4.6" type="module">
+  <script src="src/main.js?v=9.5.0" type="module">
   </script>
  </body>
 </html>

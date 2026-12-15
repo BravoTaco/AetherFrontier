@@ -1,15 +1,15 @@
 // Canvas rendering, camera, visual quality and ship inspection.
-import { s } from '../state.js';
-import { $, fmt } from '../dom.js';
-import { health } from '../fleet.js';
-import { foe, VICTORY_MS } from '../config.js';
-import { W, H, T, clamp, mix, rnd } from './math.js';
-import { glow, line, poly } from './primitives.js';
-import { position } from './movement.js';
-import { updateCombatHeadings } from './heading.js';
-import { ship, preloadShipSprites } from './ships.js?v=9.4.5';
-import { weapon, destruction } from './effects.js';
-import { background, stars } from './background.js';
+import { s } from '../state.js?v=9.5.0';
+import { $, fmt } from '../dom.js?v=9.5.0';
+import { health } from '../fleet.js?v=9.5.0';
+import { foe, VICTORY_MS } from '../config.js?v=9.5.0';
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.0';
+import { glow, line, poly } from './primitives.js?v=9.5.0';
+import { position } from './movement.js?v=9.5.0';
+import { updateCombatHeadings } from './heading.js?v=9.5.0';
+import { ship, preloadShipSprites } from './ships.js?v=9.5.0';
+import { weapon, destruction } from './effects.js?v=9.5.0';
+import { background, stars } from './background.js?v=9.5.0';
 const cv = $('battlefield');
 const ctx = cv.getContext('2d');
 cv.width = W * 2;

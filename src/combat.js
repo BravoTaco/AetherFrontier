@@ -1,8 +1,8 @@
 // Battle lifecycle, targeting, projectile scheduling and damage resolution.
-import { s } from './state.js';
-import { STEP, MIN_BATTLE, MAX_BATTLE, VICTORY_MS, foe } from './config.js';
-import { unit, group, hostileFleet, normalizeFleet, power, alive, total, health } from './fleet.js';
-import { fmt, say } from './dom.js';
+import { s } from './state.js?v=9.5.0';
+import { STEP, MIN_BATTLE, MAX_BATTLE, VICTORY_MS, foe } from './config.js?v=9.5.0';
+import { unit, group, hostileFleet, normalizeFleet, legacyPower, applyShipResearch, alive, total, health } from './fleet.js?v=9.5.0';
+import { fmt, say } from './dom.js?v=9.5.0';
 export function startBattle(at, challenge = false, target = null) {
     let i = challenge ? (Number.isInteger(target) ? target : s.highest + 1) : s.sector;
     let boss = (i + 1) % 5 === 0;
@@ -13,7 +13,8 @@ export function startBattle(at, challenge = false, target = null) {
             allies.push(unit(type, w, allies.length, false, mult));
     let ep = foe(i).power * (i === 0 ? .68 : 1);
     let enemies = hostileFleet(i, ep);
-    normalizeFleet(allies, power());
+    normalizeFleet(allies, legacyPower());
+    applyShipResearch(allies);
     normalizeFleet(enemies, ep);
     for (let a of [...allies, ...enemies])
         a.next = at + 1000 + (+a.id.slice(1) % 3) * 500;
@@ -114,7 +115,7 @@ export function stepBattle(m, at) {
             continue;
         let n = Math.floor((at - m.start) / 500) + (+a.id.slice(1)) * 7 + m.i * 3 + (friendly ? 0 : 5);
         let crit = n % 11 === 0;
-        let d = a.damage * (crit ? 1.25 : 1) * (friendly && at < m.boostUntil ? 1.65 : 1) * (!friendly && m.phase === 2 ? 1.15 : 1) * (!friendly && at < m.braceUntil ? .55 : 1) * (.65 + .35 * a.hp / a.maxHp);
+        let d = a.damage * (crit ? 1.25 : 1) * (friendly && at < m.boostUntil ? (m.overchargeMultiplier ?? 1.65) : 1) * (!friendly && m.phase === 2 ? 1.15 : 1) * (!friendly && at < m.braceUntil ? .55 : 1) * (.65 + .35 * a.hp / a.maxHp);
         launch(m, a, b, d, at, crit ? 'crit' : a.type);
         a.next = at + a.cd;
     }

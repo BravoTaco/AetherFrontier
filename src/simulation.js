@@ -1,8 +1,8 @@
 // Advance production and combat on a common timeline, including offline time.
-import { s } from './state.js';
-import { STEP } from './config.js';
-import { produce } from './economy.js';
-import { startBattle, stepBattle, finish } from './combat.js';
+import { s } from './state.js?v=9.5.0';
+import { STEP } from './config.js?v=9.5.0';
+import { produce } from './economy.js?v=9.5.0';
+import { startBattle, stepBattle, finish } from './combat.js?v=9.5.0';
 export function advance(from, to) {
     if (!s.mission || !s.mission.allies)
         startBattle(from);
