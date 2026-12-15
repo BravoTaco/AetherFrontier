@@ -7,7 +7,7 @@
   <title>
    Aether Frontier | Command
   </title>
-  <link href="styles/game.css?v=9.6.1-compact-prices" rel="stylesheet"/>
+  <link href="styles/game.css?v=9.6.1-tactical-board" rel="stylesheet"/>
  </head>
  <body>
   <main class="game-shell">
@@ -100,7 +100,7 @@
      </div>
      <div class="battle-card">
       <div class="battle-view">
-       <div class="scene tactical">
+       <div class="scene">
        <canvas aria-label="Animated fleet and battle visualization" height="480" id="battlefield" width="720">
        </canvas>
        <div class="scene-mode" id="sceneMode">
@@ -137,10 +137,38 @@
        </button>
        <button type="button" class="scene-tactical" id="tacticalToggle" aria-pressed="false">Tactical view</button>
        <div class="boss-cue" id="bossCue" hidden=""></div>
+       <div id="tacticalCommands" hidden=""></div>
+       <div class="tactical-board" id="tacticalBoard" aria-label="Tactical formations" role="region" hidden="">
+        <div class="tactical-fleets">
+         <section class="tactical-side allied" aria-labelledby="tacticalAlliedHeading">
+          <h3 id="tacticalAlliedHeading">Allied <small id="tacticalAlliedCount"></small></h3>
+          <div class="tactical-grid" id="tacticalAllied"></div>
+         </section>
+         <section class="tactical-side hostile" aria-labelledby="tacticalHostileHeading">
+          <h3 id="tacticalHostileHeading">Hostile <small id="tacticalHostileCount"></small></h3>
+          <div class="tactical-grid" id="tacticalHostile"></div>
+         </section>
+        </div>
+        <div class="tactical-legend"><span>Number = ships</span><span class="tactical-legend-hull">Hull</span><span class="tactical-legend-shield">Shields</span></div>
+        <p class="tactical-empty" id="tacticalHint">Select a formation to inspect it.</p>
+        <div class="tactical-detail" id="tacticalDetail" hidden="">
+         <div class="tactical-detail-heading">
+          <strong id="tacticalContact"></strong>
+          <button type="button" id="tacticalClose" aria-label="Close formation details">Close</button>
+         </div>
+         <div class="tactical-metrics">
+          <span>Hull <b id="tacticalHull"></b></span>
+          <span>Shields <b id="tacticalShields"></b></span>
+          <span>Power <b id="tacticalPower"></b></span>
+          <span>Damage dealt <b id="tacticalDamage"></b></span>
+         </div>
+         <small id="tacticalEngaging" hidden=""></small>
+        </div>
+       </div>
        <div class="inspect-float" hidden="" id="inspectFloat">
        </div>
        </div>
-       <div class="ability-grid" role="group" aria-label="Command abilities">
+       <div class="ability-grid" id="battleCommands" role="group" aria-label="Command abilities">
         <button id="boost">Overcharge</button>
         <button id="brace">Shield pulse</button>
         <button id="barrage">Barrage</button>
@@ -737,7 +765,7 @@
     </button>
    </nav>
   </main>
-  <script src="src/main.js?v=9.6.1-compact-prices" type="module">
+  <script src="src/main.js?v=9.6.1-tactical-board" type="module">
   </script>
  </body>
 </html>

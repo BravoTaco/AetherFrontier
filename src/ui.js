@@ -96,10 +96,10 @@ export function render() {
     }
     renderStarterGoal(ships);
     if (m !== renderedMission && m.challenge && !$('combat').hidden) {
-        const canvas = $('battlefield');
+        const battlefield = $('battlefield').parentElement;
         const stickyHud = document.querySelector('.resources');
-        if (!canvas.closest('.cinema-expanded') && canvas.getBoundingClientRect().top < stickyHud.getBoundingClientRect().bottom)
-            canvas.scrollIntoView({ block: 'start' });
+        if (!battlefield.closest('.cinema-expanded') && battlefield.getBoundingClientRect().top < stickyHud.getBoundingClientRect().bottom)
+            battlefield.scrollIntoView({ block: 'start' });
     }
     renderedMission = m;
 }
