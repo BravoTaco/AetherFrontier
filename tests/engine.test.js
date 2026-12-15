@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { s, resetState } from '../src/state.js?v=9.6.1';
-import { produce, rates } from '../src/economy.js?v=9.6.1';
-import { startBattle, stepBattle, launch, resolveShots } from '../src/combat.js?v=9.6.1';
-import { power, health } from '../src/fleet.js?v=9.6.1';
+import { produce, rates, costs, purchaseQuote } from '../src/economy.js?v=9.6.1';
+import { startBattle, stepBattle, launch, resolveShots, finish } from '../src/combat.js?v=9.6.1';
+import { power, powerAt, health, recommended } from '../src/fleet.js?v=9.6.1';
+import { ability } from '../src/abilities.js?v=9.6.1';
 import { foe, STEP } from '../src/config.js?v=9.6.1';
 import { advance } from '../src/simulation.js?v=9.6.1';
+import { stepBossMove, bossMoveStatus } from '../src/boss.js?v=9.6.1';
 // The status display is the only DOM dependency in combat settlement.
 globalThis.document = { getElementById: () => ({ textContent: '' }) };
 const START = 100000;
@@ -40,4 +42,77 @@ test('starter auto combat awards loot and begins another battle', () => {
     resetState(); startBattle(START); advance(START, START + 60000);
     assert.ok(s.kills >= 1); assert.equal(s.ore, s.kills * foe(0).ore);
     assert.ok(s.mission.start > START);
+});
+test('challenge recommendations can skip sectors up to the next uncleared boss', () => {
+    resetState();
+    Object.assign(s, { dread: 10, highest: 5 });
+    assert.equal(recommended(), 9);
+    s.highest = 8;
+    assert.equal(recommended(), 9);
+    s.highest = 9;
+    assert.equal(recommended(), 14);
+});
+test('ship purchase previews include engineering and class research without changing the roster', () => {
+    resetState();
+    Object.assign(s, { fighter: 4, frigate: 1, research: 1, tech: { frigate: 3, weapons: 1, armor: 1 } });
+    const before = structuredClone(s);
+    const projected = powerAt(s.research, s.tech, { ...s, frigate: 2 });
+    assert.equal(projected - power(), 71);
+    assert.deepEqual(s, before);
+    s.frigate++;
+    assert.equal(power(), projected);
+});
+test('an assisted unlock stays flagged until a farming win without abilities', () => {
+    resetState();
+    startBattle(START, true, 11);
+    ability('boost', START);
+    s.mission.result = 'win';
+    finish(s.mission, START + 10000);
+    assert.deepEqual(s.assistedFarms, [11]);
+    assert.equal(s.sector, 11);
+    ability('brace', START + 10000);
+    s.mission.result = 'win';
+    finish(s.mission, START + 20000);
+    assert.deepEqual(s.assistedFarms, [11]);
+    s.mission.result = 'win';
+    finish(s.mission, START + 30000);
+    assert.deepEqual(s.assistedFarms, []);
+});
+test('construction batches sum individually rounded costs and max respects all balances', () => {
+    resetState();
+    Object.assign(s, { ore: 1000, aether: 17, credits: 1000 });
+    const two = costs('fighter', 0).map((n, i) => n + costs('fighter', 1)[i]);
+    assert.deepEqual(purchaseQuote('fighter', 2), { quantity: 2, cost: two, affordable: false });
+    assert.deepEqual(purchaseQuote('fighter', 'max'), { quantity: 1, cost: costs('fighter'), affordable: true });
+    assert.equal(s.fighter, 0);
+});
+test('a farming switch settles the current fight and records the unaided result first', () => {
+    resetState();
+    Object.assign(s, { highest: 39, sector: 38, farmTarget: 35 });
+    startBattle(START);
+    s.mission.result = 'win';
+    finish(s.mission, START + 10000);
+    assert.equal(s.ore, foe(38).ore);
+    assert.equal(s.farmResults[38], 'win');
+    assert.equal(s.sector, 35);
+    assert.equal(s.mission.i, 35);
+    assert.equal(s.farmTarget, null);
+});
+test('the Corrupted Expanse boss telegraphs its shield surge and Barrage disrupts it', () => {
+    resetState();
+    startBattle(START, true, 34);
+    const m = s.mission;
+    for (const enemy of m.enemies) { enemy.hp *= .75; enemy.shield = 0; }
+    stepBossMove(m, START);
+    assert.match(bossMoveStatus(m, START), /Corruption surge in 2s/);
+    ability('barrage', START + 500);
+    stepBossMove(m, START + 2000);
+    assert.match(bossMoveStatus(m, START + 2000), /disrupted/);
+    assert.ok(m.enemies.every(u => u.shield === 0));
+    startBattle(START, true, 39);
+    for (const enemy of s.mission.enemies) { enemy.hp *= .75; enemy.shield = 0; }
+    stepBossMove(s.mission, START);
+    stepBossMove(s.mission, START + 2000);
+    assert.match(bossMoveStatus(s.mission, START + 2000), /active/);
+    assert.ok(s.mission.enemies.every(u => u.shield > 0));
 });

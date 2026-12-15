@@ -7,7 +7,7 @@
   <title>
    Aether Frontier | Command
   </title>
-  <link href="styles/game.css?v=9.6.1" rel="stylesheet"/>
+  <link href="styles/game.css?v=9.6.1-combat-ui" rel="stylesheet"/>
  </head>
  <body>
   <main class="game-shell">
@@ -99,7 +99,8 @@
       </div>
      </div>
      <div class="battle-card">
-      <div class="scene tactical">
+      <div class="battle-view">
+       <div class="scene tactical">
        <canvas aria-label="Animated fleet and battle visualization" height="480" id="battlefield" width="720">
        </canvas>
        <div class="scene-mode" id="sceneMode">
@@ -134,7 +135,15 @@
        <button class="exit-cinema" hidden="" id="exitCinema">
         Exit view
        </button>
+       <button type="button" class="scene-tactical" id="tacticalToggle" aria-pressed="false">Tactical view</button>
+       <div class="boss-cue" id="bossCue" hidden=""></div>
        <div class="inspect-float" hidden="" id="inspectFloat">
+       </div>
+       </div>
+       <div class="ability-grid" role="group" aria-label="Command abilities">
+        <button id="boost">Overcharge</button>
+        <button id="brace">Shield pulse</button>
+        <button id="barrage">Barrage</button>
        </div>
       </div>
       <div class="battle-foot">
@@ -147,13 +156,16 @@
      </div>
      <div class="inspect" hidden="" id="shipInspect">
      </div>
+     <p class="farm-risk" hidden="" id="combatFarmRisk"></p>
      <div class="combat-summary">
       <div>
        <small>
-        YOUR FLEET
+        FLEET ROSTER
        </small>
        <strong id="fleetSummary">
        </strong>
+       <small id="pendingShips" hidden=""></small>
+       <small id="pendingEngineering" hidden="">Fleet Engineering takes effect next battle.</small>
       </div>
       <div class="right">
        <small>
@@ -164,6 +176,11 @@
       </div>
      </div>
      <div class="challenge-card">
+      <div class="starter-goal" id="starterGoal" hidden="">
+       <strong>Build your first interceptor</strong>
+       <small id="starterProgress"></small>
+       <button class="primary" id="starterAction">Open Shipyard</button>
+      </div>
       <div class="eyebrow">
        PUSH THE FRONTIER
       </div>
@@ -178,9 +195,7 @@
      </div>
      <div class="command-card">
       <div class="row">
-       <span class="eyebrow">
-        COMMAND ABILITIES
-       </span>
+       <label class="eyebrow" for="stance">TARGET PRIORITY</label>
        <select aria-label="Target priority" id="stance">
         <option value="balanced">
          Balanced
@@ -193,18 +208,8 @@
         </option>
        </select>
       </div>
-      <div class="ability-grid">
-       <button id="boost">
-        Overcharge
-       </button>
-       <button id="brace">
-        Shield pulse
-       </button>
-       <button id="barrage">
-        Barrage
-       </button>
-      </div>
      </div>
+     <small class="note" id="combatFarmResult"></small>
      <details class="detail-card">
       <summary>
        Hostile intelligence
@@ -333,6 +338,7 @@
      <h3 class="list-heading">
       Industrial upgrades
      </h3>
+     <label class="batch-control">Purchase quantity <select id="industryBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
      <div class="upgrade-list">
       <article class="upgrade">
        <div class="upgrade-symbol">
@@ -428,6 +434,7 @@
      <h3 class="list-heading">
       Fleet construction
      </h3>
+     <label class="batch-control">Purchase quantity <select id="shipBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
      <div class="ship-list">
       <article class="ship-upgrade">
        <div class="ship-visual">
@@ -444,7 +451,7 @@
          Interceptor
         </h3>
         <small>
-         +12 power · Fast strafing
+         <span id="fighterPowerGain"></span> · Fast strafing
         </small>
        </div>
        <button data-buy="fighter">
@@ -465,7 +472,7 @@
          Frigate
         </h3>
         <small>
-         +45 power · Mobile assault
+         <span id="frigatePowerGain"></span> · Mobile assault
         </small>
        </div>
        <button data-buy="frigate">
@@ -486,7 +493,7 @@
          Dreadnought
         </h3>
         <small>
-         +180 power · Heavy beams
+         <span id="dreadPowerGain"></span> · Heavy beams
         </small>
        </div>
        <button data-buy="dread">
@@ -528,6 +535,7 @@
       <small id="techPowerSummary">Preview the exact power gained by researching each system.</small>
      </div>
      <p class="note">Fleet and ship bonuses apply at the next battle. Commander bonuses apply to the next ability activation. Existing cooldowns do not change.</p>
+     <label class="batch-control">Research quantity <select id="techBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
      <div id="techList"></div>
      <p class="note">Research costs grow by 65% each rank. Ship and fleet bonuses multiply together; each individual track adds its stated bonus per rank. Fleet engineering in the Shipyard remains separate.</p>
     </section>
@@ -551,14 +559,12 @@
       </div>
       <div class="sector-map" id="sectorMap">
       </div>
-      <div class="actions">
-       <button id="prev">
-        ‹ Farm lower sector
-       </button>
-       <button id="next">
-        Farm unlocked sector ›
-       </button>
+      <div class="farm-picker">
+       <label for="farmSector">Farm unlocked sector</label>
+       <select id="farmSector"></select>
+       <button id="setFarm">Queue farm</button>
       </div>
+      <small id="farmHistory" class="note"></small>
      </div>
      <div class="card">
       <div class="eyebrow">
@@ -576,15 +582,17 @@
       </small>
       <p class="note" id="missionNote">
       </p>
+      <p class="farm-risk" hidden="" id="missionFarmRisk"></p>
       <button class="primary" id="launch" style="width:100%;margin-top:12px">
        Challenge recommended sector
       </button>
       <button id="launchNext" style="width:100%;margin-top:5px">
        Challenge next sector
       </button>
+      <small id="missionChallengeInfo" class="note"></small>
      </div>
      <small class="note">
-      Every fifth sector hosts a boss armada. Winning a challenge unlocks intervening sectors, but only the fought sector pays loot.
+      Every fifth sector hosts a boss armada and must be cleared to advance beyond it. Skipping sectors pays loot for the battle you fight.
      </small>
     </section>
     <section class="screen" hidden="" id="settings">
@@ -729,7 +737,7 @@
     </button>
    </nav>
   </main>
-  <script src="src/main.js?v=9.6.1" type="module">
+  <script src="src/main.js?v=9.6.1-combat-ui" type="module">
   </script>
  </body>
 </html>

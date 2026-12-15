@@ -33,6 +33,10 @@ export function catchup(from, to) {
             for (let k of ['start', 'next', 'end', 'boostUntil', 'braceUntil'])
                 if (m[k])
                     m[k] += skip;
+            if (m.bossMove) {
+                m.bossMove.readyAt += skip;
+                m.bossMove.endsAt += skip;
+            }
             for (let u of [...m.allies, ...m.enemies])
                 for (let k of ['next', 'hit', 'dead'])
                     if (u[k])

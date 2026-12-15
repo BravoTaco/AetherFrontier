@@ -4,11 +4,14 @@ import { s, clock, resetState } from './state.js?v=9.6.1';
 import { $, fmt, say } from './dom.js?v=9.6.1';
 import { foe, enemyPlan } from './config.js?v=9.6.1';
 import { power, powerAt, recommended, level, alive, health } from './fleet.js?v=9.6.1';
-import { costs, can, pay } from './economy.js?v=9.6.1';
+import { costs, can, pay, purchaseQuote } from './economy.js?v=9.6.1';
 import { costText, renderEconomy } from './economy-ui.js?v=9.6.1';
 import { startBattle } from './combat.js?v=9.6.1';
 import { ability } from './abilities.js?v=9.6.1';
 import { bindResearch, renderResearch } from './research-ui.js?v=9.6.1';
+import { bossMoveStatus } from './boss.js?v=9.6.1';
+let renderedMission = null;
+const batchSize = button => $(button.closest('#industry') ? 'industryBatch' : 'shipBatch').value;
 export function render() {
     for (let k of ['ore', 'aether', 'credits'])
         $(k).textContent = fmt(s[k]);
@@ -22,17 +25,29 @@ export function render() {
     for (let [id, k] of Object.entries({ dCount: 'drone', rCount: 'refinery', tCount: 'trade', lCount: 'laser', fCount: 'fighter', gCount: 'frigate', hCount: 'dread', researchCount: 'research' }))
         $(id).textContent = '×' + s[k];
     for (let b of document.querySelectorAll('[data-buy]')) {
-        let c = costs(b.dataset.buy);
-        b.textContent = costText(c);
-        b.disabled = !can(c);
+        const quote = purchaseQuote(b.dataset.buy, batchSize(b));
+        b.textContent = !quote.quantity ? 'None affordable' :
+            (quote.quantity > 1 ? 'Buy ×' + quote.quantity + ' · ' : '') + costText(quote.cost, true);
+        b.disabled = !quote.affordable;
     }
-    $('power').textContent = fmt(power());
-    $('researchGain').textContent = 'Next level: +' + fmt(powerAt(s.research + 1) - power()) + ' power';
-    $('fleetSummary').textContent = fmt(1 + s.fighter + s.frigate + s.dread) + ' ships · ' + fmt(power()) + ' power';
+    const rosterPower = power();
+    $('power').textContent = fmt(rosterPower);
+    const engineering = purchaseQuote('research', $('shipBatch').value).quantity;
+    $('researchGain').textContent = engineering ? '+' + (powerAt(s.research + engineering) - rosterPower).toLocaleString('en-US') + ' fleet power' : 'No affordable levels';
+    for (const type of ['fighter', 'frigate', 'dread']) {
+        const quantity = purchaseQuote(type, $('shipBatch').value).quantity;
+        const after = powerAt(s.research, s.tech, { ...s, [type]: s[type] + quantity });
+        $(type + 'PowerGain').textContent = quantity ? '+' + (after - rosterPower).toLocaleString('en-US') + ' fleet power' : 'No affordable ships';
+    }
+    const ships = 1 + s.fighter + s.frigate + s.dread;
+    $('fleetSummary').textContent = fmt(ships) + (ships === 1 ? ' ship' : ' ships') + ' · ' + fmt(rosterPower) + ' power';
     $('visualCount').textContent = 'Up to 31 combat formations · 91 visual spacecraft';
     let m = s.mission;
     let f = foe(m?.i ?? s.sector);
-    let next = foe(s.sector + 1);
+    const pending = ships - m.allies.reduce((count, unit) => count + unit.weight, 0);
+    $('pendingShips').hidden = pending <= 0;
+    $('pendingShips').textContent = fmt(pending) + (pending === 1 ? ' ship deploys' : ' ships deploy') + ' next battle.';
+    $('pendingEngineering').hidden = !m.pendingEngineering;
     $('sector').textContent = 'Sector ' + ((m?.i ?? s.sector) + 1);
     $('highestSector').textContent = String(s.highest + 1).padStart(2, '0');
     renderSectorMap();
@@ -41,18 +56,95 @@ export function render() {
     $('reward').textContent = 'Every battle: ' + fmt(f.ore) + ' ore · ' + fmt(f.aether) + ' ae · ' + fmt(f.credits) + ' cr';
     let target = recommended();
     let n = s.highest + 1;
-    let busy = !!m?.challenge || !!s.queued;
+    const challengeBusy = m.challenge || s.queued;
+    const busy = challengeBusy || s.farmTarget !== null;
     $('launch').disabled = busy;
-    $('launch').textContent = m?.challenge ? 'Challenging sector ' + (m.i + 1) + '…' : s.queued ? 'Sector ' + ((s.challengeTarget ?? n) + 1) + ' queued…' : 'Challenge sector ' + (target + 1) + ' · ' + fmt(foe(target).power) + ' power';
+    $('launch').textContent = m.challenge ? 'Challenging sector ' + (m.i + 1) + '…' : s.queued ? 'Sector ' + ((s.challengeTarget ?? n) + 1) + ' queued…' : s.farmTarget !== null ? 'Farm switch queued…' : 'Challenge sector ' + (target + 1) + ' · ' + fmt(foe(target).power) + ' power';
     $('launchNext').disabled = busy;
-    $('launchNext').hidden = target === n;
+    $('launchNext').hidden = busy || target === n;
     $('launchNext').textContent = 'Challenge next sector ' + (n + 1) + ' · ' + fmt(foe(n).power) + ' power';
-    $('skipInfo').textContent = target > n ? 'Skip ' + (target - n) + ' sectors on victory · actual battle required' : 'Recommended sector uses your fleet power; victory is not guaranteed.';
+    const challengeTarget = m?.challenge ? m.i : s.queued ? (s.challengeTarget ?? n) : target;
+    const skipped = challengeTarget - n;
+    const opposingPower = foe(challengeTarget).power;
+    const ratio = Math.round(rosterPower / opposingPower * 100);
+    const gap = opposingPower - rosterPower;
+    const matchup = 'Sector ' + (challengeTarget + 1) + ' · ' + ratio + '% of enemy power' +
+        (gap > 0 ? ' · ' + fmt(gap) + ' power short.' : '.');
+    const route = challengeBusy
+        ? 'Victory unlocks Sector ' + (challengeTarget + 1) + (skipped > 0 ? ' and the intervening sectors.' : '.')
+        : skipped > 0 ? 'Victory skips ' + skipped + (skipped === 1 ? ' sector.' : ' sectors.') : '';
+    const challengeInfo = s.farmTarget !== null ? 'Next battle farms Sector ' + (s.farmTarget + 1) + '.' :
+        [matchup, route].filter(Boolean).join(' ');
+    $('skipInfo').textContent = challengeInfo;
+    $('missionChallengeInfo').textContent = challengeInfo;
     $('missionBar').style.width = m ? 100 * (1 - health(m.enemies)) + '%' : '0%';
-    $('prev').disabled = s.sector === 0 || !!m?.challenge || s.queued;
-    $('next').disabled = s.sector >= s.highest || !!m?.challenge || s.queued;
+    renderFarmPicker(challengeBusy);
     $('missionNote').textContent = fmt(s.kills) + ' victories · ' + fmt(s.losses) + ' defeats. ' + (s.queued ? 'Next battle challenges sector ' + ((s.challengeTarget ?? (s.highest + 1)) + 1) + '.' : m?.challenge ? 'Win to unlock this sector.' : 'Next enemy deploys automatically.');
+    const assistedFarm = !m.challenge && s.assistedFarms.includes(m.i);
+    for (const id of ['combatFarmRisk', 'missionFarmRisk']) {
+        $(id).hidden = !assistedFarm;
+        if (assistedFarm)
+            $(id).textContent = 'You used commander abilities in the Sector ' + (m.i + 1) +
+                ' challenge. An automatic defeat here will send the fleet to a lower sector.';
+    }
     renderTactics();
+    const bossCue = bossMoveStatus(m, clock.last);
+    $('bossCue').hidden = !bossCue;
+    if (bossCue && $('bossCue').textContent !== bossCue) {
+        $('bossCue').textContent = bossCue;
+        $('bossCue').classList.toggle('charging', !!m.bossMove && !m.bossMove.disrupted && clock.last < m.bossMove.readyAt);
+    }
+    renderStarterGoal(ships);
+    if (m !== renderedMission && m.challenge && !$('combat').hidden) {
+        const canvas = $('battlefield');
+        const stickyHud = document.querySelector('.resources');
+        if (!canvas.closest('.cinema-expanded') && canvas.getBoundingClientRect().top < stickyHud.getBoundingClientRect().bottom)
+            canvas.scrollIntoView({ block: 'start' });
+    }
+    renderedMission = m;
+}
+let farmOptionsHighest = -1;
+let renderedFarm = -1;
+function renderFarmPicker(busy) {
+    const select = $('farmSector');
+    if (farmOptionsHighest !== s.highest) {
+        select.innerHTML = Array.from({ length: s.highest + 1 }, (_, i) =>
+            '<option value="' + i + '">Sector ' + (i + 1) + ((i + 1) % 5 === 0 ? ' · Boss' : '') + '</option>').join('');
+        farmOptionsHighest = s.highest;
+        select.value = s.farmTarget ?? s.sector;
+    }
+    if (renderedFarm !== s.sector) {
+        renderedFarm = s.sector;
+        select.value = s.farmTarget ?? s.sector;
+    }
+    const selected = Number(select.value);
+    select.disabled = busy;
+    const button = $('setFarm');
+    button.disabled = busy || (s.farmTarget === null ? selected === s.sector : selected === s.farmTarget);
+    button.textContent = selected === s.sector ? 'Keep farming Sector ' + (selected + 1) : 'Queue Sector ' + (selected + 1) + ' farm';
+    let best = -1;
+    for (const [sector, result] of Object.entries(s.farmResults))
+        if (result === 'win') best = Math.max(best, Number(sector));
+    const proven = best < 0 ? 'No recorded unaided farming wins.' : 'Highest proven farm · Sector ' + (best + 1) + '.';
+    const result = s.farmResults[selected];
+    const history = result ? 'Last unaided battle at Sector ' + (selected + 1) + ': ' + (result === 'win' ? 'victory.' : 'defeat.') : '';
+    $('farmHistory').textContent = [proven, history, s.farmTarget !== null ? 'Next farm · Sector ' + (s.farmTarget + 1) + '.' : ''].filter(Boolean).join(' ');
+    $('combatFarmResult').textContent = proven;
+}
+function renderStarterGoal(ships) {
+    const show = s.highest === 0 && ships === 1;
+    $('starterGoal').hidden = !show;
+    $('quickChallenge').classList.toggle('primary', !show);
+    if (!show)
+        return;
+    const cost = costs('fighter');
+    const ready = can(cost);
+    const missing = cost.map((amount, i) =>
+        Math.max(0, Math.ceil(amount - s[['ore', 'aether', 'credits'][i]] - 1e-8)));
+    $('starterProgress').textContent = ready
+        ? 'Ready to build · ' + costText(cost)
+        : 'Still needed: ' + costText(missing) + '. Auto combat brings in all three resources.';
+    $('starterAction').textContent = ready ? 'Build interceptor' : 'Open Shipyard';
 }
 let mapSignature = '';
 function renderSectorMap() {
@@ -74,7 +166,11 @@ function renderTactics() {
         $(k).disabled = !!m.result || sec > 0;
     }
     $('stance').value = s.stance;
-    $('battleDetail').textContent = visualFleetCount(alive(m.allies)) + '/' + visualFleetCount(m.allies) + ' allied craft · ' + visualFleetCount(alive(m.enemies)) + '/' + visualFleetCount(m.enemies) + ' hostile craft' + (m.boss ? ' · BOSS PHASE ' + m.phase : '');
+    const tactical = $('tacticalToggle').getAttribute('aria-pressed') === 'true';
+    const count = units => tactical ? units.length : visualFleetCount(units);
+    const unit = tactical ? ' formations' : ' craft';
+    $('battleDetail').textContent = count(alive(m.allies)) + '/' + count(m.allies) + ' allied' + unit + ' · ' +
+        count(alive(m.enemies)) + '/' + count(m.enemies) + ' hostile' + unit + (m.boss ? ' · BOSS PHASE ' + m.phase : '');
     $('hostileIntel').innerHTML = '<strong style="color:#ff9eb7">' + enemyPlan(m.i).name + '</strong><div style="display:flex;gap:5px;margin-top:6px">' + enemyPlan(m.i).rows.map(([k, n, share]) => {
         let a = m.enemies.filter(u => u.type === k);
         return '<div style="flex:1;min-width:0"><small>' + ({ fighter: 'Fighters', frigate: 'Frigates', dread: 'Dreads' }[k]) + '</small><div>' + alive(a).length + '/' + a.length + ' · ' + Math.round(share * 100) + '%</div><div style="height:3px;background:#382638;margin-top:4px"><div style="height:3px;background:#ff8ca9;width:' + Math.round(health(a) * 100) + '%"></div></div></div>';
@@ -86,16 +182,11 @@ function renderTactics() {
     $('quickNext').hidden = $('launchNext').hidden;
 }
 function queueChallenge(target) {
-    if (!s.mission?.challenge && !s.queued && target > s.highest) {
+    if (!s.mission?.challenge && !s.queued && s.farmTarget === null && target > s.highest) {
         s.queued = true;
         s.challengeTarget = target;
         say('Sector ' + (target + 1) + ' challenge queued after this battle.');
     }
-}
-function switchFarm(i) {
-    s.sector = i;
-    startBattle(Date.now());
-    say('Auto farming sector ' + (i + 1) + '.');
 }
 let resetting = false;
 export function bindUI({ tick, save }) {
@@ -104,6 +195,20 @@ export function bindUI({ tick, save }) {
         fn();
         render();
         save();
+    }
+    function buy(k, selection = 1) {
+        const quote = purchaseQuote(k, selection);
+        if (quote.affordable) {
+            pay(quote.cost);
+            s[k] += quote.quantity;
+            s.xp += 5 * quote.quantity;
+            if (k === 'research') {
+                s.mission.pendingEngineering = true;
+                say('Fleet Engineering purchased. Takes effect next battle.');
+            } else {
+                say(quote.quantity > 1 ? quote.quantity + ' upgrades purchased.' : k === 'fighter' ? 'Interceptor built. Deploys next battle.' : 'Upgrade installed.');
+            }
+        }
     }
     bindResearch(act);
     $('refineryToggle').onclick = () => act(() => {
@@ -131,16 +236,14 @@ export function bindUI({ tick, save }) {
             s.credits += 30;
         }
     });
-    document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => act(() => {
-        let k = b.dataset.buy;
-        let c = costs(k);
-        if (can(c)) {
-            pay(c);
-            s[k]++;
-            s.xp += 5;
-            say('Upgrade installed.');
-        }
-    }));
+    document.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => act(() => buy(b.dataset.buy, batchSize(b))));
+    for (const id of ['shipBatch', 'industryBatch']) $(id).onchange = () => render();
+    $('starterAction').onclick = () => act(() => {
+        if (can(costs('fighter')))
+            buy('fighter');
+        else
+            document.querySelector('[data-tab="fleet"]').click();
+    });
     document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
         document.querySelectorAll('[data-tab]').forEach(x => {
             x.classList.toggle('active', x === b);
@@ -152,14 +255,15 @@ export function bindUI({ tick, save }) {
     $('launch').onclick = () => act(() => queueChallenge(recommended()));
     $('launchNext').onclick = () => act(() => queueChallenge(s.highest + 1));
     $('quickNext').onclick = () => $('launchNext').click();
-    $('prev').onclick = () => act(() => {
-        if (!s.mission?.challenge && !s.queued && s.sector > 0)
-            switchFarm(s.sector - 1);
-    });
-    $('next').onclick = () => act(() => {
-        if (!s.mission?.challenge && !s.queued && s.sector < s.highest)
-            switchFarm(s.sector + 1);
-    });
+    $('farmSector').onchange = () => render();
+    $('setFarm').onclick = () => {
+        const sector = Number($('farmSector').value);
+        act(() => {
+            if (s.mission.challenge || s.queued || !Number.isInteger(sector) || sector < 0 || sector > s.highest) return;
+            s.farmTarget = sector === s.sector ? null : sector;
+            say(s.farmTarget === null ? 'Farm switch canceled.' : 'Sector ' + (sector + 1) + ' farm queued after this battle.');
+        });
+    };
     for (let k of ['boost', 'brace', 'barrage'])
         $(k).onclick = () => act(() => ability(k, clock.last));
     $('stance').onchange = () => act(() => s.stance = $('stance').value);

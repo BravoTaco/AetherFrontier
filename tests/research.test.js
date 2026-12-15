@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { s, resetState, loadGame, persistGame } from '../src/state.js?v=9.6.1';
-import { buyTech, techRank, techCost, researchCatalog, commandBuffs } from '../src/research.js?v=9.6.1';
+import { buyTech, techRank, techCost, techQuote, researchCatalog, commandBuffs } from '../src/research.js?v=9.6.1';
 import { power, legacyPower, researchPowerPreview } from '../src/fleet.js?v=9.6.1';
 import { startBattle, stepBattle } from '../src/combat.js?v=9.6.1';
 import { ability } from '../src/abilities.js?v=9.6.1';
@@ -10,11 +10,11 @@ const t = 100000;
 const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-7, `${a} != ${b}`);
 globalThis.document = { getElementById: () => ({textContent:''}) };
 test('research costs only credits, scales, and rejects unaffordable or invalid purchases', () => {
-    resetState(); Object.assign(s,{credits:1000,ore:42,aether:17});
-    assert.equal(techCost('weapons'),350); assert.ok(buyTech('weapons'));
-    assert.equal(s.credits,650); assert.equal(s.ore,42); assert.equal(s.aether,17);
-    assert.equal(techRank('weapons'),1); assert.equal(techCost('weapons'),578);
-    assert.ok(buyTech('weapons')); assert.equal(s.credits,72);
+    resetState(); Object.assign(s,{credits:400,ore:42,aether:17});
+    assert.equal(techCost('weapons'),125); assert.ok(buyTech('weapons'));
+    assert.equal(s.credits,275); assert.equal(s.ore,42); assert.equal(s.aether,17);
+    assert.equal(techRank('weapons'),1); assert.equal(techCost('weapons'),207);
+    assert.ok(buyTech('weapons')); assert.equal(s.credits,68);
     assert.ok(!buyTech('weapons')); assert.ok(!buyTech('invalid')); assert.equal(techRank('weapons'),2);
 });
 test('research buffs apply after normalization to allies only on the next battle', () => {
@@ -25,7 +25,7 @@ test('research buffs apply after normalization to allies only on the next battle
     assert.deepEqual(s.mission,original); assert.ok(power()>legacyPower());
     startBattle(t); const m = s.mission;
     for(let i=0;i<m.allies.length;i++) {
-        const u=m.allies[i], prev=original.allies[i], spec=u.type==='flagship'?1.12:1.08;
+        const u=m.allies[i], prev=original.allies[i], spec=1+researchCatalog[u.type].step;
         near(u.damage/prev.damage,1.05*spec); near(u.maxHp/prev.maxHp,1.05*spec); near(u.maxShield/prev.maxShield,1.05*spec);
         assert.equal(u.hp,u.maxHp); assert.equal(u.shield,u.maxShield);
     }
@@ -57,7 +57,7 @@ test('skill caps are enforced and old saves receive zero ranks; new ranks surviv
     globalThis.localStorage={getItem:()=>raw,setItem:(_,v)=>{raw=v}};
     resetState(); loadGame(); assert.equal(techRank('weapons'),0); assert.equal(s.research,4);
     assert.ok(buyTech('weapons')); persistGame(t); resetState(); loadGame();
-    assert.equal(techRank('weapons'),1); assert.equal(s.credits,1650);
+    assert.equal(techRank('weapons'),1); assert.equal(s.credits,1875);
     s.tech.cooldown=researchCatalog.cooldown.max; s.credits=1e20;
     assert.equal(techCost('cooldown'),Infinity); assert.ok(!buyTech('cooldown'));
     near(commandBuffs().cooldown,.5); resetState(); assert.equal(techRank('weapons'),0);
@@ -84,4 +84,16 @@ test('power previews account for unowned classes, rounding, max ranks and invali
     s.tech.flagship=researchCatalog.flagship.max;
     assert.equal(researchPowerPreview('flagship').gain,0);
     assert.equal(researchPowerPreview('unknown').gain,0);
+});
+test('research batches charge each rank and preview the exact resulting fleet power', () => {
+    resetState();
+    Object.assign(s, { frigate: 4, credits: 700 });
+    const quote = techQuote('frigate', 'max');
+    assert.equal(quote.quantity, 3);
+    assert.equal(quote.cost[2], 538);
+    const preview = researchPowerPreview('frigate', quote.quantity);
+    assert.ok(buyTech('frigate', 'max'));
+    assert.equal(s.credits, 162);
+    assert.equal(techRank('frigate'), 3);
+    assert.equal(power(), preview.after);
 });

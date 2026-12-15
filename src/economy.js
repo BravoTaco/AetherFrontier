@@ -1,8 +1,23 @@
 // Resource costs and production. No DOM or rendering dependencies.
 import { s } from './state.js?v=9.6.1';
 import { catalog } from './config.js?v=9.6.1';
-export const costs = k => catalog[k].slice(0, 3).map(n => Math.ceil(n * catalog[k][3] ** s[k]));
+export const costs = (k, rank = s[k]) => catalog[k].slice(0, 3).map(n => n ? Math.ceil(n * catalog[k][3] ** rank) : 0);
 export const can = c => s.ore + 1e-8 >= c[0] && s.aether + 1e-8 >= c[1] && s.credits + 1e-8 >= c[2];
+export function batchQuote(priceAt, selection, limit = Infinity) {
+    const max = selection === 'max';
+    const count = max ? limit : Math.min(limit, Number(selection));
+    let quantity = 0;
+    let cost = [0, 0, 0];
+    while (quantity < count) {
+        const price = priceAt(quantity);
+        const total = cost.map((amount, i) => amount + price[i]);
+        if (max && (!total.every(Number.isFinite) || !can(total))) break;
+        cost = total;
+        quantity++;
+    }
+    return { quantity, cost, affordable: quantity > 0 && cost.every(Number.isFinite) && can(cost) };
+}
+export const purchaseQuote = (key, selection = 1) => batchQuote(offset => costs(key, s[key] + offset), selection);
 export function pay(c) {
     s.ore -= c[0];
     s.aether -= c[1];

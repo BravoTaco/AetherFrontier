@@ -3,6 +3,7 @@ import { s } from './state.js?v=9.6.1';
 import { STEP, MIN_BATTLE, MAX_BATTLE, VICTORY_MS, foe } from './config.js?v=9.6.1';
 import { unit, group, hostileFleet, normalizeFleet, legacyPower, applyShipResearch, alive, total, health } from './fleet.js?v=9.6.1';
 import { fmt, say } from './dom.js?v=9.6.1';
+import { stepBossMove, bossShotMultiplier } from './boss.js?v=9.6.1';
 // Spread heavy formations across their full reload cycle, not the three
 // shared start slots used by light craft. Keep the same damage and cooldown.
 export function scheduleOpeningFire(units, at, sector) {
@@ -126,6 +127,7 @@ export function stepBattle(m, at) {
     if (m.result)
         return;
     resolveShots(m, at);
+    stepBossMove(m, at);
     if (m.boss && m.phase === 1 && health(m.enemies) < .5) {
         m.phase = 2;
         m.events.push({ kind: 'phase', at });
@@ -149,7 +151,7 @@ export function stepBattle(m, at) {
         let n = Math.floor((at - m.start) / 500) + (+a.id.slice(1)) * 7 + m.i * 3 + (friendly ? 0 : 5);
         let crit = n % 11 === 0;
         let d = a.damage * (crit ? 1.25 : 1) * (friendly && at < m.boostUntil ? (m.overchargeMultiplier ?? 1.65) : 1) * (!friendly && m.phase === 2 ? 1.15 : 1) * (!friendly && at < m.braceUntil ? .55 : 1) * (.65 + .35 * a.hp / a.maxHp);
-        launch(m, a, b, d, at, crit ? 'crit' : a.type);
+        launch(m, a, b, d * bossShotMultiplier(m, a, b, at, s.stance), at, crit ? 'crit' : a.type);
         a.next = at + a.cd;
     }
 }
@@ -161,26 +163,38 @@ export function finish(m, at) {
         s.credits += f.credits;
         s.xp += 30 + m.i * 10;
         s.kills++;
-        if (!m.challenge)
+        if (!m.challenge) {
             s.battleSeconds = s.battleSeconds * .7 + (at - m.start) / 1000 * .3;
+            if (!m.commandUsed) s.farmResults[m.i] = 'win';
+            if (!m.commandUsed && s.assistedFarms.includes(m.i))
+                s.assistedFarms = s.assistedFarms.filter(i => i !== m.i);
+        }
         if (m.challenge) {
             s.sector = m.i;
             s.highest = Math.max(s.highest, m.i);
             s.unlocked = s.highest;
-            say('CHALLENGE WON · Sector ' + (s.sector + 1) + ' unlocked. +' + fmt(f.ore) + ' ore · +' + fmt(f.aether) + ' Aether · +' + fmt(f.credits) + ' credits · +' + fmt(30 + m.i * 10) + ' XP');
+            if (m.commandUsed)
+                s.assistedFarms.push(m.i);
+            say('CHALLENGE WON · Sector ' + (s.sector + 1) + ' unlocked. +' + fmt(f.ore) + ' ore · +' + fmt(f.aether) + ' Aether · +' + fmt(f.credits) + ' credits · +' + fmt(30 + m.i * 10) + ' XP' + (m.commandUsed ? ' · Auto-farming may need a stronger fleet.' : ''));
         }
         else
             say('Victory! +' + fmt(f.ore) + ' ore · +' + fmt(f.aether) + ' Aether · +' + fmt(f.credits) + ' credits · +' + fmt(30 + m.i * 10) + ' XP');
     }
     else {
         s.losses++;
-        say(m.challenge ? 'Challenge failed. Fleet repaired; farming previous sector.' : 'Defeat. Fleet repaired; returning to safer sector.');
+        if (!m.challenge && !m.commandUsed) s.farmResults[m.i] = 'loss';
         if (!m.challenge && s.sector > 0)
             s.sector--;
+        say((m.challenge ? 'Challenge failed.' : 'Defeat.') + ' Fleet repaired. ' +
+            (s.queued ? 'Preparing the queued challenge.' : 'Auto-farming Sector ' + ((s.farmTarget ?? s.sector) + 1) + '.'));
     }
     let challenge = !!s.queued;
     let target = Number.isInteger(s.challengeTarget) ? s.challengeTarget : s.highest + 1;
     s.queued = false;
     s.challengeTarget = null;
+    if (!challenge && Number.isInteger(s.farmTarget)) {
+        s.sector = s.farmTarget;
+        s.farmTarget = null;
+    }
     startBattle(at, challenge && target > s.highest, target);
 }

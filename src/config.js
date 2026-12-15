@@ -1,6 +1,8 @@
 // Balance constants and data tables. Change these to tune the game.
 const names = ['Rogue scout', 'Pirate squadron', 'Corrupted frigate', 'Void sentinel', 'Ancient warship', 'Aether overlord'];
-export const foe = i => ({ name: ((i + 1) % 5 === 0 ? "BOSS · Void Leviathan" : names[i % names.length]) + (i >= names.length ? ' ' + (Math.floor(i / names.length) + 1) : ''), power: Math.ceil(10 * 1.30 ** i * ((i + 1) % 5 === 0 ? 1.25 : 1)), ore: Math.ceil(15 * 1.22 ** i), aether: Math.ceil(3 * 1.24 ** i), credits: Math.ceil(25 * 1.25 ** i) });
+const bossNames = ['Void Leviathan', 'Nebula Ghost Fleet', 'Relic Custodians', 'Corrupted Leviathan', 'Horizon Wardens', 'Core Sentinels'];
+export const bossName = i => bossNames[Math.min(bossNames.length - 1, Math.floor(i / 10))];
+export const foe = i => ({ name: (i + 1) % 5 === 0 ? 'BOSS · ' + bossName(i) : names[i % names.length] + (i >= names.length ? ' ' + (Math.floor(i / names.length) + 1) : ''), power: Math.ceil(10 * 1.30 ** i * ((i + 1) % 5 === 0 ? 1.25 : 1)), ore: i === 0 ? 18 : Math.ceil(15 * 1.22 ** i), aether: i === 0 ? 4 : Math.ceil(3 * 1.24 ** i), credits: Math.ceil(25 * 1.25 ** i) });
 export const catalog = { drone: [25, 0, 0, 1.16], refinery: [55, 0, 0, 1.19], trade: [20, 10, 0, 1.20], laser: [40, 0, 0, 1.23], fighter: [35, 8, 30, 1.18], frigate: [100, 24, 95, 1.23], dread: [320, 75, 300, 1.28], research: [100, 35, 150, 1.35] };
 export const STEP = 500;
 export const MIN_BATTLE = 8000;

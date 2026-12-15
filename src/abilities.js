@@ -5,6 +5,7 @@ import { commandBuffs } from './research.js?v=9.6.1';
 import { alive, power } from './fleet.js?v=9.6.1';
 import { launch } from './combat.js?v=9.6.1';
 import { say } from './dom.js?v=9.6.1';
+import { disruptBossSurge } from './boss.js?v=9.6.1';
 export function ability(k, now) {
     let m = s.mission;
     if (!m || m.result || now < (s.cooldowns[k] || 0))
@@ -12,6 +13,7 @@ export function ability(k, now) {
     let cd = { boost: 22000, brace: 20000, barrage: 28000 }[k];
     const buff = commandBuffs();
     s.cooldowns[k] = now + Math.round(cd * buff.cooldown);
+    m.commandUsed = true;
     if (k === 'boost') {
         m.boostUntil = now + 5000;
         m.overchargeMultiplier = buff.overcharge;
@@ -32,6 +34,6 @@ export function ability(k, now) {
         if (a)
             for (let b of targets)
                 launch(m, a, b, power() * buff.barrage / targets.length, now, 'barrage', m.next + STEP);
-        say('Orbital barrage deployed.');
+        say(disruptBossSurge(m, now) ? 'Orbital Barrage disrupted the corruption surge.' : 'Orbital barrage deployed.');
     }
 }

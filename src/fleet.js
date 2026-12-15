@@ -2,13 +2,13 @@
 import { s } from './state.js?v=9.6.1';
 import { shipBuffs, techRank, researchCatalog } from './research.js?v=9.6.1';
 import { classes, foe, enemyPlan } from './config.js?v=9.6.1';
-export const basePower = () => 10 + s.fighter * 12 + s.frigate * 45 + s.dread * 180;
+export const basePower = (roster = s) => 10 + roster.fighter * 12 + roster.frigate * 45 + roster.dread * 180;
 // Legacy research defines the unmodified fleet budget; new bonuses are
 // applied after normalization, so the normalization cannot cancel them.
-export const legacyPower = (rank = s.research) => Math.floor(basePower() * 1.12 ** rank);
-export function powerAt(rank = s.research, ranks = s.tech) {
+export const legacyPower = (rank = s.research, roster = s) => Math.floor(basePower(roster) * 1.12 ** rank);
+export function powerAt(rank = s.research, ranks = s.tech, roster = s) {
     let hp = 0, buffedHp = 0, dps = 0, buffedDps = 0;
-    for (const [type, count] of [['flagship', 1], ['fighter', s.fighter], ['frigate', s.frigate], ['dread', s.dread]]) {
+    for (const [type, count] of [['flagship', 1], ['fighter', roster.fighter], ['frigate', roster.frigate], ['dread', roster.dread]]) {
         const k = classes[type], p = k.p * count, b = shipBuffs(type, ranks);
         hp += p * (k.h + k.sh);
         buffedHp += p * (k.h * b.hull + k.sh * b.shield);
@@ -16,15 +16,15 @@ export function powerAt(rank = s.research, ranks = s.tech) {
         buffedDps += p * k.damage * b.damage;
     }
     // Equivalent power balances offensive and defensive capacity; abilities are tactical, not rating bonuses.
-    return Math.floor(legacyPower(rank) * Math.sqrt(buffedHp / hp * buffedDps / dps) + 1e-9);
+    return Math.floor(legacyPower(rank, roster) * Math.sqrt(buffedHp / hp * buffedDps / dps) + 1e-9);
 }
 export const power = () => powerAt();
 // Use the actual rating calculation with a hypothetical rank map. Never mutate the save.
-export function researchPowerPreview(key) {
+export function researchPowerPreview(key, quantity = 1) {
     const before = power();
     const def = Object.hasOwn(researchCatalog, key) ? researchCatalog[key] : null;
     const rank = techRank(key);
-    const after = !def || rank >= def.max ? before : powerAt(s.research, { ...s.tech, [key]: rank + 1 });
+    const after = !def || !quantity || rank >= def.max ? before : powerAt(s.research, { ...s.tech, [key]: Math.min(def.max, rank + quantity) });
     return { before, after, gain: after - before };
 }
 export function applyShipResearch(units) {
@@ -38,7 +38,8 @@ export function applyShipResearch(units) {
 }
 export const recommended = () => {
     let i = s.highest + 1;
-    while (i < 200 && foe(i + 1).power <= power())
+    const fleetPower = power();
+    while ((i + 1) % 5 !== 0 && foe(i + 1).power <= fleetPower)
         i++;
     return i;
 };

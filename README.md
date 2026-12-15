@@ -6,13 +6,13 @@ A mobile-first interface redesign of the modular V8.6.1 browser game. Five indep
 
 Extract the entire ZIP into a folder and open that folder in your editor (for example, VS Code).
 
-From the project root, start a local static server:
+Install Node.js 18 or later, then start the local server from the project root:
 
 ```sh
-python -m http.server 8000
+npm start
 ```
 
-On Windows, `py -m http.server 8000` also works if the Python launcher is installed. Open `http://localhost:8000` in a browser. On a phone connected to the same trusted local Wi-Fi, open `http://<PC-LAN-IP>:8000` (allow the server through your firewall on private networks only). Native ES modules require HTTP(S) in most browsers; opening the source `index.html` directly as a file is not recommended.
+Open `http://127.0.0.1:8000` in a browser. The server supplies the JavaScript MIME type required by the game's ES modules on Windows and other platforms. To test from a phone on the same trusted local Wi-Fi, set `AETHER_HOST` to your PC's LAN IP before starting the server, then open `http://<PC-LAN-IP>:8000` on the phone.
 
 Alternatively use any static web host. Serve `index.html`, `src/`, `styles/`, and `assets/` together, preserving relative paths. There is no backend.
 
@@ -54,6 +54,7 @@ No `npm install` is necessary. The small build script supports this project's na
 | `src/graphics/renderer.js` | Render loop, camera, impact display, HUD and ship inspection |
 | `tests/engine.test.js` | Automated engine regression tests |
 | `tools/build.mjs` | Portable HTML builder |
+| `tools/serve.mjs` | Local static server for the editable game and portable build |
 
 ## Development workflow
 
