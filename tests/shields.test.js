@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { damage, startBattle } from '../src/combat.js?v=9.5.9';
-import { s, resetState } from '../src/state.js?v=9.5.9';
-import { ability } from '../src/abilities.js?v=9.5.9';
-import { shieldAngle, shieldRadii, shieldVisualState, shieldImpact, shieldField, shieldRecharge, SHIELD_BREAK_MS, SHIELD_HIT_MS, SHIELD_RESTORE_MS } from '../src/graphics/shields.js?v=9.5.9';
+import { damage, startBattle } from '../src/combat.js?v=9.6.0';
+import { s, resetState } from '../src/state.js?v=9.6.0';
+import { ability } from '../src/abilities.js?v=9.6.0';
+import { shieldAngle, shieldRadii, shieldVisualState, shieldImpact, shieldField, shieldRecharge, SHIELD_BREAK_MS, SHIELD_HIT_MS, SHIELD_RESTORE_MS } from '../src/graphics/shields.js?v=9.6.0';
 globalThis.document={getElementById:()=>({textContent:''})};
 const source={id:'E1',x:300,y:100,weight:1};
 const ship={id:'A1',type:'frigate',x:100,y:100,k:1,angle:0,hp:100,maxHp:100,shield:50,maxShield:50,weight:1};

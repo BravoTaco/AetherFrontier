@@ -1,6 +1,6 @@
 // Visual-only propulsion. Hull artwork, movement and combat stats remain unchanged.
-import { clamp, mix } from './math.js?v=9.5.9';
-import { angleDelta } from './heading.js?v=9.5.9';
+import { clamp, mix } from './math.js?v=9.6.0';
+import { angleDelta } from './heading.js?v=9.6.0';
 // Nozzle coordinates in the original HD sprite, measured as fractions of its dimensions.
 // The source crop hides the baked flames, not the engine housings. Keep original assets intact.
 const ENGINE_ART = {
@@ -51,14 +51,15 @@ export function updateEngines(ships,history,now,dt,quality,region) {
         const state={...engineMotion(u,previous,dt),x:u.x,y:u.y,angle:u.angle||0,
             samples:valid?previous.samples:[],sampleAt:valid?previous.sampleAt:-Infinity};
         // Store world-space samples, so trails stay behind a turning ship rather than swiveling with it.
-        const lifetime=quality==='high'?.68:.42;
-        state.samples=quality==='calm'?[]:state.samples.filter(v=>now-v.at<lifetime);
-        const interval=quality==='high'?.065:.12;
-        if(quality!=='calm'&&state.speed>5&&now-state.sampleAt>=interval){
+        const detailed=quality==='high'&&!u.visualSlot;
+        const lifetime=detailed?.68:.42;
+        state.samples=quality==='calm'||(u.visualSlot&&quality==='low')?[]:state.samples.filter(v=>now-v.at<lifetime);
+        const interval=detailed?.065:.12;
+        if(quality!=='calm'&&(!u.visualSlot||quality==='high')&&state.speed>5&&now-state.sampleAt>=interval){
             state.samples.push({at:now,points:engineNozzles(u.type,engineFaction(u,region)).map(([x,y])=>engineWorldPoint(u,x,y)),strength:state.throttle});
             state.sampleAt=now;
         }
-        state.samples=state.samples.slice(quality==='high'?-12:-5);
+        state.samples=state.samples.slice(detailed?-12:-5);
         history.set(u.id,state);u.engine=state;
     }
 }

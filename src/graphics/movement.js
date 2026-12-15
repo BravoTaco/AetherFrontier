@@ -1,7 +1,8 @@
+import { visualFormationLayout } from './visual-fleet.js?v=9.6.0';
 // Seeded visual fighter routes and slower frigate approaches.
-import { classes } from '../config.js?v=9.5.9';
-import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.9';
-import { arrivalPose } from './transit.js?v=9.5.9';
+import { classes } from '../config.js?v=9.6.0';
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.6.0';
+import { arrivalPose } from './transit.js?v=9.6.0';
 let routeEpoch = null;
 let routeCache = new Map();
 function fighterRoute(age, i, e, formationX, formationY, epoch) {
@@ -98,6 +99,10 @@ export function position(u, m, t, quality) {
     let x = base + (cols === 2 ? (col - .5) * 27 : 0);
     let y = 47 + (row + .5) * 218 / n + (cols === 2 ? (col - .5) * 7 : 0);
     let k = classes[u.type].scale * (m.allies.length + m.enemies.length > 32 ? .62 : m.allies.length + m.enemies.length > 15 ? .75 : .9);
+    if (m.visualFleet) {
+        const layout = visualFormationLayout(u.type,i,arr.length,m.allies.length+m.enemies.length);
+        x=layout.x; y=layout.y; k=classes[u.type].scale*layout.scale;
+    }
     if (u.type === 'flagship')
         y = 150;
     if (e)

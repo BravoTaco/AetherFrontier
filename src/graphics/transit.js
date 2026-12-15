@@ -1,7 +1,7 @@
 // Visual-only warp arrival, formation deployment and post-battle departures.
 // Keep the simulation clock authoritative: no added delays or reward changes.
-import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.9';
-import { angleDelta } from './heading.js?v=9.5.9';
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.6.0';
+import { angleDelta } from './heading.js?v=9.6.0';
 export const ARRIVAL_SECONDS = .94;
 const easeTransit = p => p*p*(3-2*p);
 const transitIndex = u => Number(u.id.slice(1)) || 0;

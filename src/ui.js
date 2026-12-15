@@ -1,13 +1,14 @@
+import { visualFleetCount } from './graphics/visual-fleet.js?v=9.6.0';
 // Main management interface and player input.
-import { s, clock, resetState } from './state.js?v=9.5.9';
-import { $, fmt, say } from './dom.js?v=9.5.9';
-import { foe, enemyPlan } from './config.js?v=9.5.9';
-import { power, powerAt, recommended, level, alive, health } from './fleet.js?v=9.5.9';
-import { costs, can, pay } from './economy.js?v=9.5.9';
-import { costText, renderEconomy } from './economy-ui.js?v=9.5.9';
-import { startBattle } from './combat.js?v=9.5.9';
-import { ability } from './abilities.js?v=9.5.9';
-import { bindResearch, renderResearch } from './research-ui.js?v=9.5.9';
+import { s, clock, resetState } from './state.js?v=9.6.0';
+import { $, fmt, say } from './dom.js?v=9.6.0';
+import { foe, enemyPlan } from './config.js?v=9.6.0';
+import { power, powerAt, recommended, level, alive, health } from './fleet.js?v=9.6.0';
+import { costs, can, pay } from './economy.js?v=9.6.0';
+import { costText, renderEconomy } from './economy-ui.js?v=9.6.0';
+import { startBattle } from './combat.js?v=9.6.0';
+import { ability } from './abilities.js?v=9.6.0';
+import { bindResearch, renderResearch } from './research-ui.js?v=9.6.0';
 export function render() {
     for (let k of ['ore', 'aether', 'credits'])
         $(k).textContent = fmt(s[k]);
@@ -28,7 +29,7 @@ export function render() {
     $('power').textContent = fmt(power());
     $('researchGain').textContent = 'Next level: +' + fmt(powerAt(s.research + 1) - power()) + ' power';
     $('fleetSummary').textContent = fmt(1 + s.fighter + s.frigate + s.dread) + ' ships · ' + fmt(power()) + ' power';
-    $('visualCount').textContent = 'Up to 31 deployed formations';
+    $('visualCount').textContent = 'Up to 31 combat formations · 91 visual spacecraft';
     let m = s.mission;
     let f = foe(m?.i ?? s.sector);
     let next = foe(s.sector + 1);
@@ -73,7 +74,7 @@ function renderTactics() {
         $(k).disabled = !!m.result || sec > 0;
     }
     $('stance').value = s.stance;
-    $('battleDetail').textContent = alive(m.allies).length + '/' + m.allies.length + ' allied formations · ' + alive(m.enemies).length + '/' + m.enemies.length + ' hostiles' + (m.boss ? ' · BOSS PHASE ' + m.phase : '');
+    $('battleDetail').textContent = visualFleetCount(alive(m.allies)) + '/' + visualFleetCount(m.allies) + ' allied craft · ' + visualFleetCount(alive(m.enemies)) + '/' + visualFleetCount(m.enemies) + ' hostile craft' + (m.boss ? ' · BOSS PHASE ' + m.phase : '');
     $('hostileIntel').innerHTML = '<strong style="color:#ff9eb7">' + enemyPlan(m.i).name + '</strong><div style="display:flex;gap:5px;margin-top:6px">' + enemyPlan(m.i).rows.map(([k, n, share]) => {
         let a = m.enemies.filter(u => u.type === k);
         return '<div style="flex:1;min-width:0"><small>' + ({ fighter: 'Fighters', frigate: 'Frigates', dread: 'Dreads' }[k]) + '</small><div>' + alive(a).length + '/' + a.length + ' · ' + Math.round(share * 100) + '%</div><div style="height:3px;background:#382638;margin-top:4px"><div style="height:3px;background:#ff8ca9;width:' + Math.round(health(a) * 100) + '%"></div></div></div>';

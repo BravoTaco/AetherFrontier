@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { engineArt, engineNozzles, engineWorldPoint, engineMotion, updateEngines } from '../src/graphics/engines.js?v=9.5.9';
+import { engineArt, engineNozzles, engineWorldPoint, engineMotion, updateEngines } from '../src/graphics/engines.js?v=9.6.0';
 const u={id:'A1',type:'fighter',x:0,y:0,k:1,angle:0,hp:1};
 test('HD engine positions match the crop boundary and dreadnought has three main nozzles',()=>{
  for(const t of ['fighter','flagship','frigate','dread']){

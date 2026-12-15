@@ -1,6 +1,6 @@
 {
   "name": "aether-frontier",
-  "version": "9.5.9",
+  "version": "9.6.0",
   "private": true,
   "type": "module",
   "scripts": {

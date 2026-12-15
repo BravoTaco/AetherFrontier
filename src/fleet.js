@@ -1,7 +1,7 @@
 // Fleet power, individual ship stats, squadron grouping and fleet construction.
-import { s } from './state.js?v=9.5.9';
-import { shipBuffs, techRank, researchCatalog } from './research.js?v=9.5.9';
-import { classes, foe, enemyPlan } from './config.js?v=9.5.9';
+import { s } from './state.js?v=9.6.0';
+import { shipBuffs, techRank, researchCatalog } from './research.js?v=9.6.0';
+import { classes, foe, enemyPlan } from './config.js?v=9.6.0';
 export const basePower = () => 10 + s.fighter * 12 + s.frigate * 45 + s.dread * 180;
 // Legacy research defines the unmodified fleet budget; new bonuses are
 // applied after normalization, so the normalization cannot cancel them.

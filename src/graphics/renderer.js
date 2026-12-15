@@ -1,19 +1,20 @@
 // Canvas rendering, camera, visual quality and ship inspection.
-import { s } from '../state.js?v=9.5.9';
-import { $, fmt } from '../dom.js?v=9.5.9';
-import { health } from '../fleet.js?v=9.5.9';
-import { foe, VICTORY_MS } from '../config.js?v=9.5.9';
-import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.9';
-import { glow, line, poly } from './primitives.js?v=9.5.9';
-import { position } from './movement.js?v=9.5.9';
-import { updateEngines, drawEngineTrails } from './engines.js?v=9.5.9';
-import { updateCombatHeadings } from './heading.js?v=9.5.9';
-import { ship, preloadShipSprites } from './ships.js?v=9.5.9';
-import { weapon, weaponImpact } from './effects.js?v=9.5.9';
-import { shieldField, shieldImpact, shieldRecharge, shieldVisualState } from './shields.js?v=9.5.9';
-import { destruction, preloadExplosion } from './explosions.js?v=9.5.9';
-import { departureWindow, departurePose, transitLabel, drawWarp } from './transit.js?v=9.5.9';
-import { background } from './background.js?v=9.5.9';
+import { s } from '../state.js?v=9.6.0';
+import { $, fmt } from '../dom.js?v=9.6.0';
+import { health } from '../fleet.js?v=9.6.0';
+import { foe, VICTORY_MS } from '../config.js?v=9.6.0';
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.6.0';
+import { glow, line, poly } from './primitives.js?v=9.6.0';
+import { expandVisualMission, expandVisualEvents } from './visual-fleet.js?v=9.6.0';
+import { position } from './movement.js?v=9.6.0';
+import { updateEngines, drawEngineTrails } from './engines.js?v=9.6.0';
+import { updateCombatHeadings } from './heading.js?v=9.6.0';
+import { ship, preloadShipSprites } from './ships.js?v=9.6.0';
+import { weapon, weaponImpact } from './effects.js?v=9.6.0';
+import { shieldField, shieldImpact, shieldRecharge, shieldVisualState } from './shields.js?v=9.6.0';
+import { destruction, preloadExplosion } from './explosions.js?v=9.6.0';
+import { departureWindow, departurePose, transitLabel, drawWarp } from './transit.js?v=9.6.0';
+import { background } from './background.js?v=9.6.0';
 const cv = $('battlefield');
 const ctx = cv.getContext('2d');
 cv.width = W * 2;
@@ -48,7 +49,7 @@ function inspect() {
     let name = { flagship: 'Flagship', fighter: 'Interceptor', frigate: 'Frigate', dread: 'Dreadnought' }[a.type];
     let hp = Math.round(a.hp / a.maxHp * 100);
     let sh = Math.round(a.shield / a.maxShield * 100);
-    let str = `<strong>${a.id[0] === 'A' ? 'ALLIED' : 'HOSTILE'} · ${name}${a.weight > 1 ? ' ×' + a.weight : ''}</strong><div><small>${fmt(a.p)} power · ${a.type === 'frigate' ? (a.advancing ? 'Advancing · ' : 'Medium-range strafing · ') : ''}${{ flagship: 'Railgun', fighter: 'Pulse lasers', frigate: 'Plasma / missiles', dread: 'Ion / reactor beam' }[a.type]}</small></div><small>Hull ${hp}%</small><div class="health"><i style="width:${hp}%"></i></div><small>Shield ${sh}%</small><div class="health"><i style="width:${sh}%;background:#72c8ff"></i></div><div class="stats"><div><small>Damage dealt</small><br>${fmt(a.dealt || 0)}</div><div><small>Ships disabled</small><br>${fmt(a.destroyed || 0)}</div></div>`;
+    let str = `<strong>${a.id[0] === 'A' ? 'ALLIED' : 'HOSTILE'} · ${name}${a.weight > 1 ? ' ×' + a.weight : ''}</strong>${a.type==='flagship'?'':'<div><small>Formation stats · 3 visual craft</small></div>'}<div><small>${fmt(a.p)} power · ${a.type === 'frigate' ? (a.advancing ? 'Advancing · ' : 'Medium-range strafing · ') : ''}${{ flagship: 'Railgun', fighter: 'Pulse lasers', frigate: 'Plasma / missiles', dread: 'Ion / reactor beam' }[a.type]}</small></div><small>Hull ${hp}%</small><div class="health"><i style="width:${hp}%"></i></div><small>Shield ${sh}%</small><div class="health"><i style="width:${sh}%;background:#72c8ff"></i></div><div class="stats"><div><small>Damage dealt</small><br>${fmt(a.dealt || 0)}</div><div><small>Ships disabled</small><br>${fmt(a.destroyed || 0)}</div></div>`;
     box.innerHTML = str + '<small>Tap empty space to close.</small>';
     f.innerHTML = str;
 }
@@ -81,12 +82,15 @@ function frame(ms) {
     let t = age;
     const departure = departureWindow(m, wall);
     const poseAge = departure ? Math.min(age,(departure.start-m.start)/1000) : age;
-    positions = [...m.allies, ...m.enemies].map(u => position(u, m, u.hp<=0?age:poseAge, quality));
+    const visualMission=expandVisualMission(m);
+    positions = [...visualMission.allies, ...visualMission.enemies].map(u => position(u, visualMission, u.hp<=0?age:poseAge, quality));
     let map = Object.fromEntries(positions.map(u => [u.id, u]));
+    const extraEvents=expandVisualEvents(m.events,map);
+    const visualShots=[...m.events,...extraEvents.flights];
     const turnDt = headingFrame === null ? 0 : Math.min(.1, Math.max(0, (ms - headingFrame) / 1000));
     const engineDt = headingFrame === null ? 0 : Math.max(0, (ms-headingFrame)/1000);
     headingFrame = ms;
-    updateCombatHeadings(positions, map, m.events, combatHeadings, departure ? 0 : turnDt);
+    updateCombatHeadings(positions, map, visualShots, combatHeadings, departure ? 0 : turnDt);
     if(departure) {
         positions = positions.map(u=>departurePose(u,departure,quality));
         map = Object.fromEntries(positions.map(u=>[u.id,u]));
@@ -107,33 +111,36 @@ function frame(ms) {
     ctx.save();
     ctx.translate(view.x + Math.sin(ms * .1) * shake, view.y + Math.cos(ms * .12) * shake);
     ctx.scale(view.z, view.z);
-    drawEngineTrails(ctx,positions.filter(u=>!u.transit),ms/1000,quality,region);
-    for(const a of positions) drawWarp(ctx,a,quality,region);
-    for (let e of m.events) {
+    const secondaryQuality=quality==='high'?'low':'calm';
+    drawEngineTrails(ctx,positions.filter(u=>!u.transit && (!u.visualSlot || quality==='high')),ms/1000,quality,region);
+    for(const a of positions) drawWarp(ctx,a,a.visualSlot?secondaryQuality:quality,region);
+    for (let e of visualShots) {
         let a = map[e.a];
         let b = map[e.b];
         if (e.flight && a && b && wall >= e.at && wall < e.due)
-            weapon(ctx, a, b, e, (wall - e.at) / (e.due - e.at), quality, region);
+            weapon(ctx, a, b, e, (wall - e.at) / (e.due - e.at), e.visualOnly?secondaryQuality:quality, region);
     }
     for (let a of positions) {
         if (a.hp <= 0) {
-            if (a.dead) destruction(ctx, a, wall - a.dead, quality, region);
+            if (a.dead) destruction(ctx, a, wall - a.dead, a.visualSlot?secondaryQuality:quality, region);
             continue;
         }
         const opacity = a.transit?.alpha ?? 1;
         if(opacity < .015) continue;
         ctx.save();
         ctx.globalAlpha=opacity;
-        ship(ctx, a, t, a.id[0] === 'E', quality, region);
+        ship(ctx, a, t, a.id[0] === 'E', a.visualSlot?secondaryQuality:quality, region);
         if(a.transit && (a.transit.phase==='departure' || a.transit.deploy<.7)) {ctx.restore();continue;}
-        let w = (a.type === 'dread' ? 34 : 24) * (count > 32 ? .76 : 1);
+        // One readable health display per formation; replicas share these stats.
+        if(a.visualSlot && a.id!==selected) {ctx.restore();continue;}
+        let w = Math.min(a.type === 'dread' ? 34 : 24, Math.max(11,40*a.k)) * (count > 32 ? .86 : 1);
         let x = a.x - w / 2;
         let y = a.y + 20 * a.k + 4;
         ctx.fillStyle = '#091222';
         ctx.fillRect(x, y, w, 6);
         ctx.fillStyle = a.id[0] === 'A' ? '#65e5a8' : '#ff83a0';
         ctx.fillRect(x, y, w * a.hp / a.maxHp, 2.6);
-        const shieldFraction = shieldVisualState(a, m.events, wall);
+        const shieldFraction = shieldVisualState(a.visualSlot?{...a,id:a.formationId}:a, m.events, wall);
         ctx.fillStyle = a.shield/a.maxShield < .25 ? '#ffd18a' : '#78e7f4';
         ctx.fillRect(x, y + 3.5, w * shieldFraction, 1.5);
         if (a.weight > 1) {
@@ -153,15 +160,16 @@ function frame(ms) {
         }
         ctx.restore();
     }
-    for (const e of m.events) {
+    for (const e of [...m.events,...extraEvents.impacts]) {
         const b = map[e.b];
         if (!b || b.transit?.phase==='departure') continue;
-        if (e.kind === 'shieldRestore') shieldRecharge(ctx, b, e, wall - e.at, quality, region);
+        const impactQuality=e.visualOnly?secondaryQuality:quality;
+        if (e.kind === 'shieldRestore') shieldRecharge(ctx, b, e, wall - e.at, impactQuality, region);
         if (e.kind === 'impact') {
-            if (e.shield) shieldImpact(ctx, b, e, wall - e.at, quality, region, map[e.shieldSource || e.a], map[e.breakSource]);
+            if (e.shield) shieldImpact(ctx, b, e, wall - e.at, impactQuality, region, map[e.shieldSource || e.a], map[e.breakSource]);
             // Mixed impacts can penetrate the shield. Render hull sparks only for actual hull damage.
             if (b.hp > 0 && (e.hullDamage > 0 || !e.shield))
-                weaponImpact(ctx, b, { ...e, shield: false }, wall - e.at, quality, map[e.a]);
+                weaponImpact(ctx, b, { ...e, shield: false }, wall - e.at, impactQuality, map[e.a]);
         }
     }
     for (let [eventIndex, e] of m.events.entries()) {

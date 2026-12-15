@@ -1444,7 +1444,7 @@ body { overflow-x: clip; touch-action: pan-y; }
       </button>
      </div>
      <small class="note">
-      Aether Frontier · V9.5.9 · Web edition
+      Aether Frontier · V9.6.0 · Web edition
      </small>
     </section>
    </div>
@@ -1982,6 +1982,69 @@ function catchup(from, to) {
 }
 
 
+// ===== src/graphics/visual-fleet.js =====
+// Presentation-only squadron expansion. Never put these units or events in the save.
+const VISUAL_MULTIPLIER = 3;
+function visualFleetCount(units) {
+    return units.reduce((n,u)=>n+(u.type==='flagship'?1:VISUAL_MULTIPLIER),0);
+}
+// Existing combat IDs are retained for the first craft. Extra IDs are numeric so
+// deterministic movement, warp staggering and propulsion continue to work.
+function visualCraftId(id,slot) {
+    return slot===0?id:id[0]+(1000+Number(id.slice(1))*(VISUAL_MULTIPLIER-1)+slot-1);
+}
+function expandSide(units) {
+    return units.flatMap(u=>Array.from({length:u.type==='flagship'?1:VISUAL_MULTIPLIER},(_,slot)=>({
+        ...u,id:visualCraftId(u.id,slot),formationId:u.id,visualSlot:slot
+    })));
+}
+function expandVisualMission(m) {
+    return {...m,allies:expandSide(m.allies),enemies:expandSide(m.enemies),visualFleet:true};
+}
+// Stable event identity is required for the renderer's cached projectile launch points.
+const visualFlightCache = new WeakMap();
+function expandVisualEvents(events,map) {
+    const flights=[],impacts=[];
+    const replica=(id,slot)=>id&&(map[visualCraftId(id,slot)]?.id||id);
+    for(const e of events) {
+        if(e.flight) {
+            const source=map[e.a];
+            if(!source||source.type==='flagship'||e.kind==='barrage')continue;
+            let copies=visualFlightCache.get(e);
+            if(!copies) {
+                copies=Array.from({length:VISUAL_MULTIPLIER-1},(_,i)=>{
+                    const slot=i+1;
+                    return {...e,a:replica(e.a,slot),b:replica(e.b,slot),visualOnly:true};
+                });
+                visualFlightCache.set(e,copies);
+            }
+            flights.push(...copies);
+        } else if(e.kind==='shieldRestore'||(e.kind==='impact'&&(!e.splash||e.shieldBroken))) {
+            const target=map[e.b];
+            if(!target||target.type==='flagship')continue;
+            for(let slot=1;slot<VISUAL_MULTIPLIER;slot++) {
+                impacts.push({...e,a:replica(e.a,slot),b:replica(e.b,slot),
+                    shieldSource:replica(e.shieldSource,slot),breakSource:replica(e.breakSource,slot),visualOnly:true});
+            }
+        }
+    }
+    return {flights,impacts};
+}
+// Spread dense squadrons into several staggered columns rather than piling hulls
+// on top of each other. The single flagship remains deliberately prominent.
+function visualFormationLayout(type,index,count,total) {
+    const maxRows=type==='fighter'?11:type==='frigate'?8:7;
+    const columns=Math.max(1,Math.ceil(count/maxRows));
+    const rows=Math.ceil(count/columns),col=Math.floor(index/rows),row=index%rows;
+    const n=Math.min(rows,count-col*rows);
+    const spacing=type==='fighter'?13:type==='frigate'?16:20;
+    const x={flagship:27,dread:69,frigate:125,fighter:177}[type]+(col-(columns-1)/2)*spacing;
+    const y=type==='flagship'?150:36+(row+.5)*248/n+(columns>1?(col%2-.5)*7:0);
+    const scale=total>115?.44:total>75?.50:total>45?.57:total>24?.66:total>12?.78:.9;
+    return {x,y,scale:type==='flagship'?Math.max(.68,scale):scale};
+}
+
+
 // ===== src/economy-ui.js =====
 // Resource flow display and stockpile warnings.
 
@@ -2144,6 +2207,7 @@ function renderResearch() {
 
 
 // ===== src/ui.js =====
+
 // Main management interface and player input.
 
 
@@ -2174,7 +2238,7 @@ function render() {
     $('power').textContent = fmt(power());
     $('researchGain').textContent = 'Next level: +' + fmt(powerAt(s.research + 1) - power()) + ' power';
     $('fleetSummary').textContent = fmt(1 + s.fighter + s.frigate + s.dread) + ' ships · ' + fmt(power()) + ' power';
-    $('visualCount').textContent = 'Up to 31 deployed formations';
+    $('visualCount').textContent = 'Up to 31 combat formations · 91 visual spacecraft';
     let m = s.mission;
     let f = foe(m?.i ?? s.sector);
     let next = foe(s.sector + 1);
@@ -2219,7 +2283,7 @@ function renderTactics() {
         $(k).disabled = !!m.result || sec > 0;
     }
     $('stance').value = s.stance;
-    $('battleDetail').textContent = alive(m.allies).length + '/' + m.allies.length + ' allied formations · ' + alive(m.enemies).length + '/' + m.enemies.length + ' hostiles' + (m.boss ? ' · BOSS PHASE ' + m.phase : '');
+    $('battleDetail').textContent = visualFleetCount(alive(m.allies)) + '/' + visualFleetCount(m.allies) + ' allied craft · ' + visualFleetCount(alive(m.enemies)) + '/' + visualFleetCount(m.enemies) + ' hostile craft' + (m.boss ? ' · BOSS PHASE ' + m.phase : '');
     $('hostileIntel').innerHTML = '<strong style="color:#ff9eb7">' + enemyPlan(m.i).name + '</strong><div style="display:flex;gap:5px;margin-top:6px">' + enemyPlan(m.i).rows.map(([k, n, share]) => {
         let a = m.enemies.filter(u => u.type === k);
         return '<div style="flex:1;min-width:0"><small>' + ({ fighter: 'Fighters', frigate: 'Frigates', dread: 'Dreads' }[k]) + '</small><div>' + alive(a).length + '/' + a.length + ' · ' + Math.round(share * 100) + '%</div><div style="height:3px;background:#382638;margin-top:4px"><div style="height:3px;background:#ff8ca9;width:' + Math.round(health(a) * 100) + '%"></div></div></div>';
@@ -2410,7 +2474,7 @@ function updateCombatHeadings(positions, map, events, history, dt) {
         const previous = history.get(a.id) ?? a.angle;
         if (steered) a.angle = previous;
         if (a.hp <= 0) continue;
-        const shot = steered ? shots.get(a.id) : [...events].reverse().find(e => e.a === a.id);
+        const shot = shots.get(a.id);
         const b = (shot && (!steered || map[shot.b]?.hp > 0) && map[shot.b]) ||
             positions.find(v => v.id[0] !== a.id[0] && v.hp > 0);
         if (b) {
@@ -2504,6 +2568,7 @@ function drawWarp(c,u,quality,region) {
 
 
 // ===== src/graphics/movement.js =====
+
 // Seeded visual fighter routes and slower frigate approaches.
 
 
@@ -2604,6 +2669,10 @@ function position(u, m, t, quality) {
     let x = base + (cols === 2 ? (col - .5) * 27 : 0);
     let y = 47 + (row + .5) * 218 / n + (cols === 2 ? (col - .5) * 7 : 0);
     let k = classes[u.type].scale * (m.allies.length + m.enemies.length > 32 ? .62 : m.allies.length + m.enemies.length > 15 ? .75 : .9);
+    if (m.visualFleet) {
+        const layout = visualFormationLayout(u.type,i,arr.length,m.allies.length+m.enemies.length);
+        x=layout.x; y=layout.y; k=classes[u.type].scale*layout.scale;
+    }
     if (u.type === 'flagship')
         y = 150;
     if (e)
@@ -2679,14 +2748,15 @@ function updateEngines(ships,history,now,dt,quality,region) {
         const state={...engineMotion(u,previous,dt),x:u.x,y:u.y,angle:u.angle||0,
             samples:valid?previous.samples:[],sampleAt:valid?previous.sampleAt:-Infinity};
         // Store world-space samples, so trails stay behind a turning ship rather than swiveling with it.
-        const lifetime=quality==='high'?.68:.42;
-        state.samples=quality==='calm'?[]:state.samples.filter(v=>now-v.at<lifetime);
-        const interval=quality==='high'?.065:.12;
-        if(quality!=='calm'&&state.speed>5&&now-state.sampleAt>=interval){
+        const detailed=quality==='high'&&!u.visualSlot;
+        const lifetime=detailed?.68:.42;
+        state.samples=quality==='calm'||(u.visualSlot&&quality==='low')?[]:state.samples.filter(v=>now-v.at<lifetime);
+        const interval=detailed?.065:.12;
+        if(quality!=='calm'&&(!u.visualSlot||quality==='high')&&state.speed>5&&now-state.sampleAt>=interval){
             state.samples.push({at:now,points:engineNozzles(u.type,engineFaction(u,region)).map(([x,y])=>engineWorldPoint(u,x,y)),strength:state.throttle});
             state.sampleAt=now;
         }
-        state.samples=state.samples.slice(quality==='high'?-12:-5);
+        state.samples=state.samples.slice(detailed?-12:-5);
         history.set(u.id,state);u.engine=state;
     }
 }
@@ -3537,6 +3607,7 @@ function background(i, bc, frameMs, quality) {
 
 
 
+
 const cv = $('battlefield');
 const ctx = cv.getContext('2d');
 cv.width = W * 2;
@@ -3571,7 +3642,7 @@ function inspect() {
     let name = { flagship: 'Flagship', fighter: 'Interceptor', frigate: 'Frigate', dread: 'Dreadnought' }[a.type];
     let hp = Math.round(a.hp / a.maxHp * 100);
     let sh = Math.round(a.shield / a.maxShield * 100);
-    let str = `<strong>${a.id[0] === 'A' ? 'ALLIED' : 'HOSTILE'} · ${name}${a.weight > 1 ? ' ×' + a.weight : ''}</strong><div><small>${fmt(a.p)} power · ${a.type === 'frigate' ? (a.advancing ? 'Advancing · ' : 'Medium-range strafing · ') : ''}${{ flagship: 'Railgun', fighter: 'Pulse lasers', frigate: 'Plasma / missiles', dread: 'Ion / reactor beam' }[a.type]}</small></div><small>Hull ${hp}%</small><div class="health"><i style="width:${hp}%"></i></div><small>Shield ${sh}%</small><div class="health"><i style="width:${sh}%;background:#72c8ff"></i></div><div class="stats"><div><small>Damage dealt</small><br>${fmt(a.dealt || 0)}</div><div><small>Ships disabled</small><br>${fmt(a.destroyed || 0)}</div></div>`;
+    let str = `<strong>${a.id[0] === 'A' ? 'ALLIED' : 'HOSTILE'} · ${name}${a.weight > 1 ? ' ×' + a.weight : ''}</strong>${a.type==='flagship'?'':'<div><small>Formation stats · 3 visual craft</small></div>'}<div><small>${fmt(a.p)} power · ${a.type === 'frigate' ? (a.advancing ? 'Advancing · ' : 'Medium-range strafing · ') : ''}${{ flagship: 'Railgun', fighter: 'Pulse lasers', frigate: 'Plasma / missiles', dread: 'Ion / reactor beam' }[a.type]}</small></div><small>Hull ${hp}%</small><div class="health"><i style="width:${hp}%"></i></div><small>Shield ${sh}%</small><div class="health"><i style="width:${sh}%;background:#72c8ff"></i></div><div class="stats"><div><small>Damage dealt</small><br>${fmt(a.dealt || 0)}</div><div><small>Ships disabled</small><br>${fmt(a.destroyed || 0)}</div></div>`;
     box.innerHTML = str + '<small>Tap empty space to close.</small>';
     f.innerHTML = str;
 }
@@ -3604,12 +3675,15 @@ function frame(ms) {
     let t = age;
     const departure = departureWindow(m, wall);
     const poseAge = departure ? Math.min(age,(departure.start-m.start)/1000) : age;
-    positions = [...m.allies, ...m.enemies].map(u => position(u, m, u.hp<=0?age:poseAge, quality));
+    const visualMission=expandVisualMission(m);
+    positions = [...visualMission.allies, ...visualMission.enemies].map(u => position(u, visualMission, u.hp<=0?age:poseAge, quality));
     let map = Object.fromEntries(positions.map(u => [u.id, u]));
+    const extraEvents=expandVisualEvents(m.events,map);
+    const visualShots=[...m.events,...extraEvents.flights];
     const turnDt = headingFrame === null ? 0 : Math.min(.1, Math.max(0, (ms - headingFrame) / 1000));
     const engineDt = headingFrame === null ? 0 : Math.max(0, (ms-headingFrame)/1000);
     headingFrame = ms;
-    updateCombatHeadings(positions, map, m.events, combatHeadings, departure ? 0 : turnDt);
+    updateCombatHeadings(positions, map, visualShots, combatHeadings, departure ? 0 : turnDt);
     if(departure) {
         positions = positions.map(u=>departurePose(u,departure,quality));
         map = Object.fromEntries(positions.map(u=>[u.id,u]));
@@ -3630,33 +3704,36 @@ function frame(ms) {
     ctx.save();
     ctx.translate(view.x + Math.sin(ms * .1) * shake, view.y + Math.cos(ms * .12) * shake);
     ctx.scale(view.z, view.z);
-    drawEngineTrails(ctx,positions.filter(u=>!u.transit),ms/1000,quality,region);
-    for(const a of positions) drawWarp(ctx,a,quality,region);
-    for (let e of m.events) {
+    const secondaryQuality=quality==='high'?'low':'calm';
+    drawEngineTrails(ctx,positions.filter(u=>!u.transit && (!u.visualSlot || quality==='high')),ms/1000,quality,region);
+    for(const a of positions) drawWarp(ctx,a,a.visualSlot?secondaryQuality:quality,region);
+    for (let e of visualShots) {
         let a = map[e.a];
         let b = map[e.b];
         if (e.flight && a && b && wall >= e.at && wall < e.due)
-            weapon(ctx, a, b, e, (wall - e.at) / (e.due - e.at), quality, region);
+            weapon(ctx, a, b, e, (wall - e.at) / (e.due - e.at), e.visualOnly?secondaryQuality:quality, region);
     }
     for (let a of positions) {
         if (a.hp <= 0) {
-            if (a.dead) destruction(ctx, a, wall - a.dead, quality, region);
+            if (a.dead) destruction(ctx, a, wall - a.dead, a.visualSlot?secondaryQuality:quality, region);
             continue;
         }
         const opacity = a.transit?.alpha ?? 1;
         if(opacity < .015) continue;
         ctx.save();
         ctx.globalAlpha=opacity;
-        ship(ctx, a, t, a.id[0] === 'E', quality, region);
+        ship(ctx, a, t, a.id[0] === 'E', a.visualSlot?secondaryQuality:quality, region);
         if(a.transit && (a.transit.phase==='departure' || a.transit.deploy<.7)) {ctx.restore();continue;}
-        let w = (a.type === 'dread' ? 34 : 24) * (count > 32 ? .76 : 1);
+        // One readable health display per formation; replicas share these stats.
+        if(a.visualSlot && a.id!==selected) {ctx.restore();continue;}
+        let w = Math.min(a.type === 'dread' ? 34 : 24, Math.max(11,40*a.k)) * (count > 32 ? .86 : 1);
         let x = a.x - w / 2;
         let y = a.y + 20 * a.k + 4;
         ctx.fillStyle = '#091222';
         ctx.fillRect(x, y, w, 6);
         ctx.fillStyle = a.id[0] === 'A' ? '#65e5a8' : '#ff83a0';
         ctx.fillRect(x, y, w * a.hp / a.maxHp, 2.6);
-        const shieldFraction = shieldVisualState(a, m.events, wall);
+        const shieldFraction = shieldVisualState(a.visualSlot?{...a,id:a.formationId}:a, m.events, wall);
         ctx.fillStyle = a.shield/a.maxShield < .25 ? '#ffd18a' : '#78e7f4';
         ctx.fillRect(x, y + 3.5, w * shieldFraction, 1.5);
         if (a.weight > 1) {
@@ -3676,15 +3753,16 @@ function frame(ms) {
         }
         ctx.restore();
     }
-    for (const e of m.events) {
+    for (const e of [...m.events,...extraEvents.impacts]) {
         const b = map[e.b];
         if (!b || b.transit?.phase==='departure') continue;
-        if (e.kind === 'shieldRestore') shieldRecharge(ctx, b, e, wall - e.at, quality, region);
+        const impactQuality=e.visualOnly?secondaryQuality:quality;
+        if (e.kind === 'shieldRestore') shieldRecharge(ctx, b, e, wall - e.at, impactQuality, region);
         if (e.kind === 'impact') {
-            if (e.shield) shieldImpact(ctx, b, e, wall - e.at, quality, region, map[e.shieldSource || e.a], map[e.breakSource]);
+            if (e.shield) shieldImpact(ctx, b, e, wall - e.at, impactQuality, region, map[e.shieldSource || e.a], map[e.breakSource]);
             // Mixed impacts can penetrate the shield. Render hull sparks only for actual hull damage.
             if (b.hp > 0 && (e.hullDamage > 0 || !e.shield))
-                weaponImpact(ctx, b, { ...e, shield: false }, wall - e.at, quality, map[e.a]);
+                weaponImpact(ctx, b, { ...e, shield: false }, wall - e.at, impactQuality, map[e.a]);
         }
     }
     for (let [eventIndex, e] of m.events.entries()) {

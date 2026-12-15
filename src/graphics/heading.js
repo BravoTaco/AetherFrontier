@@ -1,5 +1,5 @@
 // Frame-rate independent, visual-only steering for non-flanking spacecraft.
-import { clamp, T } from './math.js?v=9.5.9';
+import { clamp, T } from './math.js?v=9.6.0';
 const TURN_PROFILES = {
     flagship: { rate: 65 * Math.PI / 180, response: 5 },
     frigate: { rate: 65 * Math.PI / 180, response: 5 },
@@ -25,7 +25,7 @@ export function updateCombatHeadings(positions, map, events, history, dt) {
         const previous = history.get(a.id) ?? a.angle;
         if (steered) a.angle = previous;
         if (a.hp <= 0) continue;
-        const shot = steered ? shots.get(a.id) : [...events].reverse().find(e => e.a === a.id);
+        const shot = shots.get(a.id);
         const b = (shot && (!steered || map[shot.b]?.hp > 0) && map[shot.b]) ||
             positions.find(v => v.id[0] !== a.id[0] && v.hp > 0);
         if (b) {

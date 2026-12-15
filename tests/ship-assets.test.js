@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { SHIP_SPRITE_URLS } from '../src/graphics/ship-assets.js?v=9.5.9';
+import { SHIP_SPRITE_URLS } from '../src/graphics/ship-assets.js?v=9.6.0';
 
 test('all factions reference included HD combat sprites', () => {
     for (const [faction, ships] of Object.entries(SHIP_SPRITE_URLS)) {

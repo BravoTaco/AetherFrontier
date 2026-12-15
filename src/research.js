@@ -1,5 +1,5 @@
 // Permanent, credit-only research. Ranks are additive within each track.
-import { s } from './state.js?v=9.5.9';
+import { s } from './state.js?v=9.6.0';
 export const researchCatalog = {
     weapons: { name: 'Aether weapon systems', group: 'Fleet systems', icon: '✦', base: 350, growth: 1.65, max: 100, step: .05, description: 'All allied weapon damage' },
     armor: { name: 'Composite armor', group: 'Fleet systems', icon: '⬡', base: 300, growth: 1.65, max: 100, step: .05, description: 'All allied hull capacity' },

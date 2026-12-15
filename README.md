@@ -1,4 +1,4 @@
-# Aether Frontier — web source (V9.5.9)
+# Aether Frontier — web source (V9.6.0)
 
 A mobile-first interface redesign of the modular V8.6.1 browser game. Five independent screens, a fixed bottom navigation dock, compact resource HUD, shipyard cards, sector map and adjustable damage labels. Combat continues while management screens are open; the canvas renderer skips hidden combat screens. No Android project, framework, package installation, or external assets are required. The existing V8.6 save key (`aether-frontier-v1`) and version 7 save schema are retained. Saves are local to the browser origin; moving to another origin or opening a different file may not carry over an existing save.
 
@@ -163,3 +163,9 @@ Validation: 45/45 automated tests passed; the standalone build succeeded. All fo
 - `src/graphics/transit.js` handles staggered faction-colored warp arrival, formation deployment, and accelerating warp departure. Arrival joins the normal movement route before the first scheduled automatic shot (0.94 seconds). Victory departures use the final 950 ms of the existing result window; emergency warp uses the final 750 ms of a defeat. Only surviving ships depart; destroyed ships retain their explosion positions.
 - The result banner is compact so it does not cover the center of the battlefield. The camera stays centered and the region clock continues during every phase. No changes to damage, battle durations, rewards, or save schema. These are presentation-only sequences; ships still repair and redeploy as before.
 - High quality adds streaks and lens effects; Low uses fewer strokes; Calm uses short motion/fades without warp flashes. No additional image downloads are required.
+
+## V9.6.0 — Expanded visual fleets
+
+- Every non-flagship combat formation now renders three HD spacecraft, each with its own deterministic route, heading, arrival/departure, propulsion, visual shots and destruction position. The flagship remains unique. Combat formations and visual craft counts are separate: a max 31 allied formations displays 91 spacecraft.
+- Visual craft share their parent formation’s health, damage and death time. Extra projectile/impact objects are renderer-only; no added damage, loot, ships, XP, research, battle time or save fields. One set of health bars and damage numbers per formation; tapping any craft opens shared formation stats.
+- Multi-column formations and adaptive sprite scale keep the mobile battlefield readable. All quality modes retain the same craft count; extra craft use reduced particle/warp/trail detail.

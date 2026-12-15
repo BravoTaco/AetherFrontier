@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { arrivalPose, ARRIVAL_SECONDS, departureWindow, departurePose, transitLabel, drawWarp } from '../src/graphics/transit.js?v=9.5.9';
-import { position } from '../src/graphics/movement.js?v=9.5.9';
-import { STEP, VICTORY_MS } from '../src/config.js?v=9.5.9';
+import { arrivalPose, ARRIVAL_SECONDS, departureWindow, departurePose, transitLabel, drawWarp } from '../src/graphics/transit.js?v=9.6.0';
+import { position } from '../src/graphics/movement.js?v=9.6.0';
+import { STEP, VICTORY_MS } from '../src/config.js?v=9.6.0';
 const shipUnit={id:'A0',type:'flagship',hp:10,x:100,y:100,k:1,d:1,angle:.3};
 test('arrival fades in and joins the original combat path continuously before the first automatic shot',()=>{
     assert.ok(ARRIVAL_SECONDS<2*STEP/1000);
