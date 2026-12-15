@@ -128,3 +128,8 @@ Every credit-research card previews the exact current and next fleet rating usin
 - HD hull hardpoints, paired pulse bolts, flagship railgun, curved frigate missiles/plasma, dreadnought ion and reactor beams, gold commander barrage.
 - Faction-colored energy, muzzle flashes, illuminated trails, impact sparks and directional shield flashes. High/low/calm quality budgets. Projectile launch positions are renderer-only and never saved.
 - Existing shot timing, damage, research, targeting, movement and saves remain unchanged. Fixed barrels are still part of the ship art; effects can aim independently to preserve the existing targeting model.
+
+## V9.5.5 — Shield VFX
+- Directional shield ripples follow the incoming strike along a hull-sized elliptical field. Healthy shields stay unobtrusive, low shields flicker softly, and impacts emit localized energy cells on High quality.
+- Actual shield depletion triggers a 780 ms discharge and dispersing fragments; no break is emitted for subsequent hull-only hits. Shield Pulse restores the shield with a 650 ms reformation effect. The per-ship shield bar eases over 240 ms and turns gold below 25%; inspected stats remain exact.
+- Impact events now carry optional shield and hull damage metadata, including the shield-breaking attacker. Older saves remain compatible, with legacy hit events rendered as ordinary ripples. No shield capacities, damage, cooldowns, research, rewards, or save version changes. High/Low/Calm reduce visual complexity; no new textures or runtime dependencies.

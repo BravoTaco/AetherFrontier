@@ -1,10 +1,10 @@
 // Commander abilities and cooldowns.
-import { s } from './state.js?v=9.5.4';
-import { STEP } from './config.js?v=9.5.4';
-import { commandBuffs } from './research.js?v=9.5.4';
-import { alive, power } from './fleet.js?v=9.5.4';
-import { launch } from './combat.js?v=9.5.4';
-import { say } from './dom.js?v=9.5.4';
+import { s } from './state.js?v=9.5.5';
+import { STEP } from './config.js?v=9.5.5';
+import { commandBuffs } from './research.js?v=9.5.5';
+import { alive, power } from './fleet.js?v=9.5.5';
+import { launch } from './combat.js?v=9.5.5';
+import { say } from './dom.js?v=9.5.5';
 export function ability(k, now) {
     let m = s.mission;
     if (!m || m.result || now < (s.cooldowns[k] || 0))
@@ -19,8 +19,11 @@ export function ability(k, now) {
     }
     else if (k === 'brace') {
         m.braceUntil = now + 5000;
-        for (let a of alive(m.allies))
+        for (let a of alive(m.allies)) {
+            const before = a.shield;
             a.shield = Math.min(a.maxShield, a.shield + a.maxShield * buff.restore);
+            if (a.shield > before) m.events.push({ kind: 'shieldRestore', b: a.id, at: now, shieldBefore: before, shieldAfter: a.shield });
+        }
         say('Shields restored; incoming damage reduced for 5 seconds.');
     }
     else {

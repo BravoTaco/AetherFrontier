@@ -1,16 +1,17 @@
 // Canvas rendering, camera, visual quality and ship inspection.
-import { s } from '../state.js?v=9.5.4';
-import { $, fmt } from '../dom.js?v=9.5.4';
-import { health } from '../fleet.js?v=9.5.4';
-import { foe, VICTORY_MS } from '../config.js?v=9.5.4';
-import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.4';
-import { glow, line, poly } from './primitives.js?v=9.5.4';
-import { position } from './movement.js?v=9.5.4';
-import { updateCombatHeadings } from './heading.js?v=9.5.4';
-import { ship, preloadShipSprites } from './ships.js?v=9.5.4';
-import { weapon, weaponImpact } from './effects.js?v=9.5.4';
-import { destruction, preloadExplosion } from './explosions.js?v=9.5.4';
-import { background, stars } from './background.js?v=9.5.4';
+import { s } from '../state.js?v=9.5.5';
+import { $, fmt } from '../dom.js?v=9.5.5';
+import { health } from '../fleet.js?v=9.5.5';
+import { foe, VICTORY_MS } from '../config.js?v=9.5.5';
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.5';
+import { glow, line, poly } from './primitives.js?v=9.5.5';
+import { position } from './movement.js?v=9.5.5';
+import { updateCombatHeadings } from './heading.js?v=9.5.5';
+import { ship, preloadShipSprites } from './ships.js?v=9.5.5';
+import { weapon, weaponImpact } from './effects.js?v=9.5.5';
+import { shieldField, shieldImpact, shieldRecharge, shieldVisualState } from './shields.js?v=9.5.5';
+import { destruction, preloadExplosion } from './explosions.js?v=9.5.5';
+import { background, stars } from './background.js?v=9.5.5';
 const cv = $('battlefield');
 const ctx = cv.getContext('2d');
 cv.width = W * 2;
@@ -123,24 +124,16 @@ function frame(ms) {
         ctx.fillRect(x, y, w, 6);
         ctx.fillStyle = a.id[0] === 'A' ? '#65e5a8' : '#ff83a0';
         ctx.fillRect(x, y, w * a.hp / a.maxHp, 2.6);
-        ctx.fillStyle = '#78caff';
-        ctx.fillRect(x, y + 3.5, w * a.shield / a.maxShield, 1.5);
+        const shieldFraction = shieldVisualState(a, m.events, wall);
+        ctx.fillStyle = a.shield/a.maxShield < .25 ? '#ffd18a' : '#78e7f4';
+        ctx.fillRect(x, y + 3.5, w * shieldFraction, 1.5);
         if (a.weight > 1) {
             ctx.fillStyle = '#dcefff';
             ctx.font = '8px system-ui';
             ctx.textAlign = 'center';
             ctx.fillText('×' + a.weight, a.x, y + 13);
         }
-        if (a.shield > 0 && (wall - a.hit < 400 || a.id[0] === 'A' && wall < m.braceUntil)) {
-            ctx.save();
-            const flash = wall < m.braceUntil && a.id[0] === 'A' ? .50 : Math.max(0,1-(wall-a.hit)/400);
-            const rx = ({fighter:25,flagship:35,frigate:38,dread:48}[a.type])*a.k;
-            const ry = ({fighter:23,flagship:26,frigate:23,dread:28}[a.type])*a.k;
-            ctx.translate(a.x,a.y); ctx.rotate(a.angle); ctx.scale(rx,ry);
-            const field = ctx.createRadialGradient(0,0,0,0,0,1);
-            field.addColorStop(0,'transparent'); field.addColorStop(.65,'transparent'); field.addColorStop(.90,'#4babff22'); field.addColorStop(.98,'#a8edffcc'); field.addColorStop(1,'transparent');
-            ctx.globalAlpha = flash*.65; ctx.fillStyle=field; ctx.beginPath(); ctx.arc(0,0,1,0,T); ctx.fill(); ctx.restore();
-        }
+        shieldField(ctx, a, wall, a.id[0] === 'A' && wall < m.braceUntil, quality, region);
         if (a.id === selected) {
             ctx.strokeStyle = '#fff3b0';
             ctx.setLineDash([3, 3]);
@@ -152,8 +145,14 @@ function frame(ms) {
     }
     for (const e of m.events) {
         const b = map[e.b];
-        if (e.kind === 'impact' && b && b.hp > 0)
-            weaponImpact(ctx, b, e, wall - e.at, quality, map[e.a]);
+        if (!b) continue;
+        if (e.kind === 'shieldRestore') shieldRecharge(ctx, b, e, wall - e.at, quality, region);
+        if (e.kind === 'impact') {
+            if (e.shield) shieldImpact(ctx, b, e, wall - e.at, quality, region, map[e.shieldSource || e.a], map[e.breakSource]);
+            // Mixed impacts can penetrate the shield. Render hull sparks only for actual hull damage.
+            if (b.hp > 0 && (e.hullDamage > 0 || !e.shield))
+                weaponImpact(ctx, b, { ...e, shield: false }, wall - e.at, quality, map[e.a]);
+        }
     }
     for (let [eventIndex, e] of m.events.entries()) {
         if (e.kind !== 'impact' || damageLabels === 'off' || (damageLabels === 'auto' && count > 15 && (e.splash || eventIndex % 3 !== 0)))

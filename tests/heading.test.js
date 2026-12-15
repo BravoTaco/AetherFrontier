@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { angleDelta, steerHeading, updateCombatHeadings } from '../src/graphics/heading.js?v=9.5.4';
+import { angleDelta, steerHeading, updateCombatHeadings } from '../src/graphics/heading.js?v=9.5.5';
 const deg = Math.PI / 180;
 test('heavy ship turning is bounded and dreadnought is slower', () => {
     const f = steerHeading(0, .5, 'frigate', .05);

@@ -1,13 +1,13 @@
 // Main management interface and player input.
-import { s, clock, resetState } from './state.js?v=9.5.4';
-import { $, fmt, say } from './dom.js?v=9.5.4';
-import { foe, enemyPlan } from './config.js?v=9.5.4';
-import { power, powerAt, recommended, level, alive, health } from './fleet.js?v=9.5.4';
-import { costs, can, pay } from './economy.js?v=9.5.4';
-import { costText, renderEconomy } from './economy-ui.js?v=9.5.4';
-import { startBattle } from './combat.js?v=9.5.4';
-import { ability } from './abilities.js?v=9.5.4';
-import { bindResearch, renderResearch } from './research-ui.js?v=9.5.4';
+import { s, clock, resetState } from './state.js?v=9.5.5';
+import { $, fmt, say } from './dom.js?v=9.5.5';
+import { foe, enemyPlan } from './config.js?v=9.5.5';
+import { power, powerAt, recommended, level, alive, health } from './fleet.js?v=9.5.5';
+import { costs, can, pay } from './economy.js?v=9.5.5';
+import { costText, renderEconomy } from './economy-ui.js?v=9.5.5';
+import { startBattle } from './combat.js?v=9.5.5';
+import { ability } from './abilities.js?v=9.5.5';
+import { bindResearch, renderResearch } from './research-ui.js?v=9.5.5';
 export function render() {
     for (let k of ['ore', 'aether', 'credits'])
         $(k).textContent = fmt(s[k]);

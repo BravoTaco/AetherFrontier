@@ -1,8 +1,8 @@
 // Battle lifecycle, targeting, projectile scheduling and damage resolution.
-import { s } from './state.js?v=9.5.4';
-import { STEP, MIN_BATTLE, MAX_BATTLE, VICTORY_MS, foe } from './config.js?v=9.5.4';
-import { unit, group, hostileFleet, normalizeFleet, legacyPower, applyShipResearch, alive, total, health } from './fleet.js?v=9.5.4';
-import { fmt, say } from './dom.js?v=9.5.4';
+import { s } from './state.js?v=9.5.5';
+import { STEP, MIN_BATTLE, MAX_BATTLE, VICTORY_MS, foe } from './config.js?v=9.5.5';
+import { unit, group, hostileFleet, normalizeFleet, legacyPower, applyShipResearch, alive, total, health } from './fleet.js?v=9.5.5';
+import { fmt, say } from './dom.js?v=9.5.5';
 export function startBattle(at, challenge = false, target = null) {
     let i = challenge ? (Number.isInteger(target) ? target : s.highest + 1) : s.sector;
     let boss = (i + 1) % 5 === 0;
@@ -24,6 +24,7 @@ export function damage(m, a, b, amount, at, kind, splash = false) {
     if (b.hp <= 0 || amount <= 0)
         return;
     let before = b.hp + b.shield;
+    const shieldBefore = b.shield, hullBefore = b.hp;
     let shield = Math.min(b.shield, amount);
     b.shield -= shield;
     b.hp = Math.max(0, b.hp - (amount - shield));
@@ -38,14 +39,31 @@ export function damage(m, a, b, amount, at, kind, splash = false) {
     let actual = Math.max(0, before - b.hp - b.shield);
     a.dealt = (a.dealt || 0) + actual;
     let hit = m.events.find(e => e.kind === 'impact' && e.b === b.id && e.at === at);
+    const shieldBroken = shieldBefore > 0 && b.shield === 0 && shield > 0;
+    const hullDamage = hullBefore - b.hp;
     if (hit) {
         hit.amount += actual;
+        hit.hullDamage = (hit.hullDamage ?? 0) + hullDamage;
+        hit.shieldDamage = (hit.shieldDamage ?? 0) + shield;
+        hit.shieldBefore ??= shieldBefore;
+        hit.shieldAfter = b.shield;
+        // Prefer an actual direct shield strike over an incidental splash hit.
+        if (shield > 0 && (!hit.shieldSource || (hit.shieldSplash && !splash))) {
+            hit.shieldSource = a.id;
+            hit.shieldSplash = splash;
+        }
+        if (shieldBroken) {
+            hit.shieldBroken = true;
+            hit.breakSource = a.id;
+        }
         hit.shield = hit.shield || shield > 0;
         hit.crit = hit.crit || kind === 'crit';
         hit.splash = hit.splash && splash;
     }
     else
-        m.events.push({ a: a.id, b: b.id, at, amount: actual, kind: 'impact', shield: shield > 0, crit: kind === 'crit', splash });
+        m.events.push({ a: a.id, b: b.id, at, amount: actual, kind: 'impact', shield: shield > 0, crit: kind === 'crit', splash,
+            shieldBefore, shieldAfter: b.shield, shieldDamage: shield, hullDamage, shieldBroken,
+            shieldSource: shield > 0 ? a.id : null, shieldSplash: splash, breakSource: shieldBroken ? a.id : null });
 }
 export function launch(m, a, b, d, at, kind, due = at + STEP) {
     m.pending ??= [];
