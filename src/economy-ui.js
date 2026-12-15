@@ -1,8 +1,8 @@
 // Resource flow display and stockpile warnings.
-import { s } from './state.js?v=9.5.6';
-import { foe } from './config.js?v=9.5.6';
-import { rates } from './economy.js?v=9.5.6';
-import { $, fmt } from './dom.js?v=9.5.6';
+import { s } from './state.js?v=9.5.7';
+import { foe } from './config.js?v=9.5.7';
+import { rates } from './economy.js?v=9.5.7';
+import { $, fmt } from './dom.js?v=9.5.7';
 function costText(c) {
     return c.map((n, i) => n ? fmt(n) + ' ' + ['ore', 'ae', 'cr'][i] : '').filter(Boolean).join(' · ');
 }

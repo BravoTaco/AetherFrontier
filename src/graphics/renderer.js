@@ -1,18 +1,18 @@
 // Canvas rendering, camera, visual quality and ship inspection.
-import { s } from '../state.js?v=9.5.6';
-import { $, fmt } from '../dom.js?v=9.5.6';
-import { health } from '../fleet.js?v=9.5.6';
-import { foe, VICTORY_MS } from '../config.js?v=9.5.6';
-import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.6';
-import { glow, line, poly } from './primitives.js?v=9.5.6';
-import { position } from './movement.js?v=9.5.6';
-import { updateEngines, drawEngineTrails } from './engines.js?v=9.5.6';
-import { updateCombatHeadings } from './heading.js?v=9.5.6';
-import { ship, preloadShipSprites } from './ships.js?v=9.5.6';
-import { weapon, weaponImpact } from './effects.js?v=9.5.6';
-import { shieldField, shieldImpact, shieldRecharge, shieldVisualState } from './shields.js?v=9.5.6';
-import { destruction, preloadExplosion } from './explosions.js?v=9.5.6';
-import { background, stars } from './background.js?v=9.5.6';
+import { s } from '../state.js?v=9.5.7';
+import { $, fmt } from '../dom.js?v=9.5.7';
+import { health } from '../fleet.js?v=9.5.7';
+import { foe, VICTORY_MS } from '../config.js?v=9.5.7';
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.7';
+import { glow, line, poly } from './primitives.js?v=9.5.7';
+import { position } from './movement.js?v=9.5.7';
+import { updateEngines, drawEngineTrails } from './engines.js?v=9.5.7';
+import { updateCombatHeadings } from './heading.js?v=9.5.7';
+import { ship, preloadShipSprites } from './ships.js?v=9.5.7';
+import { weapon, weaponImpact } from './effects.js?v=9.5.7';
+import { shieldField, shieldImpact, shieldRecharge, shieldVisualState } from './shields.js?v=9.5.7';
+import { destruction, preloadExplosion } from './explosions.js?v=9.5.7';
+import { background } from './background.js?v=9.5.7';
 const cv = $('battlefield');
 const ctx = cv.getContext('2d');
 cv.width = W * 2;
@@ -75,7 +75,7 @@ function frame(ms) {
         engineHistory.clear();
         headingFrame = null;
     }
-    region = background(m.i, region, bc);
+    region = background(m.i, bc, ms, quality);
     let age = (wall - m.start) / 1000;
     let t = age;
     positions = [...m.allies, ...m.enemies].map(u => position(u, m, t, quality));
@@ -87,15 +87,6 @@ function frame(ms) {
     updateEngines(positions,engineHistory,ms/1000,engineDt,quality,region);
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.drawImage(bg, 0, 0, W, H);
-    for (let [x, y, a] of stars) {
-        ctx.globalAlpha = .12 + a * .28;
-        ctx.fillStyle = '#e0efff';
-        let X = (x - (ms / 1000 * (.4 + a * 2)) % W + W) % W;
-        ctx.fillRect(X, y, .35 + a * .6, .35 + a * .6);
-        if (age < .8 && quality !== 'calm')
-            line(ctx, X, y, X + 22 * (1 - age / .8), y, '#bceaff66', .7);
-    }
-    ctx.globalAlpha = 1;
     let count = positions.length;
     let desired = autoCamera && quality !== 'calm' ? (count < 5 ? 1.03 : count < 12 ? .99 : count < 32 ? .95 : .92) : 1;
     let live = positions.filter(u => u.hp > 0);

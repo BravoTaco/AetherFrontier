@@ -1,4 +1,4 @@
-# Aether Frontier — web source (V9.4.6)
+# Aether Frontier — web source (V9.5.7)
 
 A mobile-first interface redesign of the modular V8.6.1 browser game. Five independent screens, a fixed bottom navigation dock, compact resource HUD, shipyard cards, sector map and adjustable damage labels. Combat continues while management screens are open; the canvas renderer skips hidden combat screens. No Android project, framework, package installation, or external assets are required. The existing V8.6 save key (`aether-frontier-v1`) and version 7 save schema are retained. Saves are local to the browser origin; moving to another origin or opening a different file may not carry over an existing save.
 
@@ -138,3 +138,14 @@ Every credit-research card previews the exact current and next fleet rating usin
 - Animated faction-colored plasma at measured HD engine nozzle locations. Combat crops the baked exhaust from the sprite at draw time; the original artwork files and shipyard previews are unchanged. Plume length and brightness react to forward speed, acceleration and turning. Side jets respond to rotation and lateral drift.
 - World-space exhaust trails use bounded, time-stamped samples; they are cleared at new engagements, on death and after a long frame gap. High and Low reduce sample density, Calm disables trails and side jets. One cached plume texture per faction keeps detailed per-frame texture generation out of the render loop.
 - No movement, simulation, damage, research, economy or saved state changes. All throttle and trail history is renderer-only. Module URLs versioned together for GitHub Pages.
+
+## V9.5.7 layered regional environments
+
+- Six region definitions: Outer Frontier (1–10), Aether Nebula (11–20), Forgotten Civilization (21–30), Corrupted Expanse (31–40), Event Horizon (41–50), Ancient Aether Core (51+). Region names are visual only.
+- `src/graphics/background.js` composites separate distant images, transparent midground stations/gates, edge asteroids, drifting foreground rocks and animated glows/dust. The environment has a continuous presentation clock independent of mission start; Calm freezes that clock. All environment drawing happens behind combat and its HUD.
+- The 2.6-second eased crossfade retains the current visible scene until the new region's image requests settle. Redirecting during a crossfade blends from the current mixture. Next and previous region assets are prefetched. Failed assets fall back to a dark sky or omitted object.
+- High uses full scenery animation; Low reduces drifting rocks and effects; Calm freezes scenery and omits drifting foreground rocks, dust and pulsing glows.
+- New locally hosted `assets/environments/frontier-*-v957.webp` files include six distant textures and eighteen transparent object variants. The assets are reconstructed from the previously approved Outer Frontier and Aether Nebula art and existing distant textures, with shared station and asteroid sprites and recolored variants for later regions; they are not six entirely new bespoke painted layer sets.
+- The existing ship artwork, combat simulation, economy, research, saves and UI navigation are unchanged.
+
+Validation: all 44 automated tests passed (seven new environment tests). Mobile-sized Chromium (390 × 844) rendered both initial regions and verified continued environment time through a mission change and a completed region crossfade. The portable HTML build passed syntax validation. Physical mobile performance, all later regions in live browser gameplay, and GitHub Pages deployment were not verified.

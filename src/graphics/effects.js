@@ -1,6 +1,6 @@
 // Visual-only weapons. No projectile or damage timing is changed by this module.
-import { T, clamp, mix, rnd } from './math.js?v=9.5.6';
-import { line, glow, poly } from './primitives.js?v=9.5.6';
+import { T, clamp, mix, rnd } from './math.js?v=9.5.7';
+import { line, glow, poly } from './primitives.js?v=9.5.7';
 
 // Coordinates of the fixed weapon barrels in the HD hull art (before ship scaling).
 const hardpoints = {
