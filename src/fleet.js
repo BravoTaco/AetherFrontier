@@ -1,15 +1,15 @@
 // Fleet power, individual ship stats, squadron grouping and fleet construction.
-import { s } from './state.js?v=9.5.1';
-import { shipBuffs } from './research.js?v=9.5.1';
-import { classes, foe, enemyPlan } from './config.js?v=9.5.1';
+import { s } from './state.js?v=9.5.2';
+import { shipBuffs, techRank, researchCatalog } from './research.js?v=9.5.2';
+import { classes, foe, enemyPlan } from './config.js?v=9.5.2';
 export const basePower = () => 10 + s.fighter * 12 + s.frigate * 45 + s.dread * 180;
 // Legacy research defines the unmodified fleet budget; new bonuses are
 // applied after normalization, so the normalization cannot cancel them.
 export const legacyPower = (rank = s.research) => Math.floor(basePower() * 1.12 ** rank);
-export function powerAt(rank = s.research) {
+export function powerAt(rank = s.research, ranks = s.tech) {
     let hp = 0, buffedHp = 0, dps = 0, buffedDps = 0;
     for (const [type, count] of [['flagship', 1], ['fighter', s.fighter], ['frigate', s.frigate], ['dread', s.dread]]) {
-        const k = classes[type], p = k.p * count, b = shipBuffs(type);
+        const k = classes[type], p = k.p * count, b = shipBuffs(type, ranks);
         hp += p * (k.h + k.sh);
         buffedHp += p * (k.h * b.hull + k.sh * b.shield);
         dps += p * k.damage;
@@ -19,6 +19,14 @@ export function powerAt(rank = s.research) {
     return Math.floor(legacyPower(rank) * Math.sqrt(buffedHp / hp * buffedDps / dps) + 1e-9);
 }
 export const power = () => powerAt();
+// Use the actual rating calculation with a hypothetical rank map. Never mutate the save.
+export function researchPowerPreview(key) {
+    const before = power();
+    const def = Object.hasOwn(researchCatalog, key) ? researchCatalog[key] : null;
+    const rank = techRank(key);
+    const after = !def || rank >= def.max ? before : powerAt(s.research, { ...s.tech, [key]: rank + 1 });
+    return { before, after, gain: after - before };
+}
 export function applyShipResearch(units) {
     for (const u of units) {
         const b = shipBuffs(u.type);

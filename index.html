@@ -7,7 +7,7 @@
   <title>
    Aether Frontier | Command
   </title>
-  <link href="styles/game.css?v=9.5.1" rel="stylesheet"/>
+  <link href="styles/game.css?v=9.5.2" rel="stylesheet"/>
  </head>
  <body>
   <main class="game-shell">
@@ -522,6 +522,11 @@
     <section class="screen" hidden id="research">
      <div class="section-head"><div><div class="eyebrow">AETHER TECHNOLOGY / DEVELOPMENT</div><h2>Research</h2></div></div>
      <div class="tech-bank"><div><div class="eyebrow">AVAILABLE CREDITS</div><b id="techCredits">0</b><small>Credits only · permanent upgrades</small></div><div class="tech-total" id="techTotal">0 ranks unlocked</div></div>
+     <div class="tech-power-panel" id="techPowerPanel">
+      <div class="eyebrow">TOTAL FLEET POWER</div>
+      <div class="tech-power-number"><b id="techPower">0</b><span id="techLastGain" class="tech-gain" hidden></span></div>
+      <small id="techPowerSummary">Preview the exact power gained by researching each system.</small>
+     </div>
      <p class="note">Fleet and ship bonuses apply at the next battle. Commander bonuses apply to the next ability activation. Existing cooldowns do not change.</p>
      <div id="techList"></div>
      <p class="note">Research costs grow by 65% each rank. Ship and fleet bonuses multiply together; each individual track adds its stated bonus per rank. Fleet engineering in the Shipyard remains separate.</p>
@@ -660,7 +665,7 @@
       </button>
      </div>
      <small class="note">
-      Aether Frontier · V9.5.1 · Web edition
+      Aether Frontier · V9.5.2 · Web edition
      </small>
     </section>
    </div>
@@ -724,7 +729,7 @@
     </button>
    </nav>
   </main>
-  <script src="src/main.js?v=9.5.1" type="module">
+  <script src="src/main.js?v=9.5.2" type="module">
   </script>
  </body>
 </html>

@@ -113,3 +113,7 @@ Ship and fleet tracks cap at rank 100; commander tracks cap at rank 20. All curr
 ## V9.5.1 — Smooth flagship rotation
 
 The player flagship now uses the same renderer-only heading history, shortest-angle easing, and 65°/s maximum turn rate as the frigate. It tracks firing targets rather than incidental splash impacts, retains heading across rebuilt render positions, and respects the existing formation-facing arc. Dreadnoughts remain at 30°/s and interceptor strafing is unchanged. No research, assets, combat simulation, or save data changes. Module URLs are versioned together to avoid stale cached modules.
+
+## V9.5.2 — Research power feedback
+
+Every credit-research card previews the exact current and next fleet rating using the real `powerAt` calculation with a hypothetical rank map, without mutating saved state. Successful purchases display a local rank-up receipt with the actual before/after rating and gain, and a brief cyan highlight. The Research screen shows the full current rating and the last purchase for this session. Zero integer gains, unowned ship classes, maximum ranks, and commander-only benefits are explicitly distinguished. No costs, research multipliers, save schema, combat mechanics, or art have changed.

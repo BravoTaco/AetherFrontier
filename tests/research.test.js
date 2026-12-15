@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { s, resetState, loadGame, persistGame } from '../src/state.js?v=9.5.1';
-import { buyTech, techRank, techCost, researchCatalog, commandBuffs } from '../src/research.js?v=9.5.1';
-import { power, legacyPower } from '../src/fleet.js?v=9.5.1';
-import { startBattle, stepBattle } from '../src/combat.js?v=9.5.1';
-import { ability } from '../src/abilities.js?v=9.5.1';
-import { STEP } from '../src/config.js?v=9.5.1';
+import { s, resetState, loadGame, persistGame } from '../src/state.js?v=9.5.2';
+import { buyTech, techRank, techCost, researchCatalog, commandBuffs } from '../src/research.js?v=9.5.2';
+import { power, legacyPower, researchPowerPreview } from '../src/fleet.js?v=9.5.2';
+import { startBattle, stepBattle } from '../src/combat.js?v=9.5.2';
+import { ability } from '../src/abilities.js?v=9.5.2';
+import { STEP } from '../src/config.js?v=9.5.2';
 const t = 100000;
 const near = (a,b) => assert.ok(Math.abs(a-b) < 1e-7, `${a} != ${b}`);
 globalThis.document = { getElementById: () => ({textContent:''}) };
@@ -61,4 +61,27 @@ test('skill caps are enforced and old saves receive zero ranks; new ranks surviv
     s.tech.cooldown=researchCatalog.cooldown.max; s.credits=1e20;
     assert.equal(techCost('cooldown'),Infinity); assert.ok(!buyTech('cooldown'));
     near(commandBuffs().cooldown,.5); resetState(); assert.equal(techRank('weapons'),0);
+});
+
+test('all next-rank power previews match actual purchases without mutating game state', () => {
+    resetState(); Object.assign(s,{fighter:10,frigate:5,dread:2,research:3,credits:1e9});
+    for (const key of Object.keys(researchCatalog)) {
+        const before = structuredClone(s);
+        const preview = researchPowerPreview(key);
+        assert.deepEqual(s,before);
+        assert.equal(preview.before,power());
+        assert.ok(buyTech(key));
+        assert.equal(preview.after,power());
+        assert.equal(preview.gain,preview.after-preview.before);
+        if (key==='cooldown'||key==='potency') assert.equal(preview.gain,0);
+        else assert.ok(preview.gain>0);
+    }
+});
+test('power previews account for unowned classes, rounding, max ranks and invalid keys', () => {
+    resetState();
+    assert.deepEqual(researchPowerPreview('fighter'),{before:10,after:10,gain:0});
+    assert.deepEqual(researchPowerPreview('shields'),{before:10,after:10,gain:0});
+    s.tech.flagship=researchCatalog.flagship.max;
+    assert.equal(researchPowerPreview('flagship').gain,0);
+    assert.equal(researchPowerPreview('unknown').gain,0);
 });

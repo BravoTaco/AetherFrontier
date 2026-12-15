@@ -1,5 +1,5 @@
 // Permanent, credit-only research. Ranks are additive within each track.
-import { s } from './state.js?v=9.5.1';
+import { s } from './state.js?v=9.5.2';
 export const researchCatalog = {
     weapons: { name: 'Aether weapon systems', group: 'Fleet systems', icon: '✦', base: 350, growth: 1.65, max: 100, step: .05, description: 'All allied weapon damage' },
     armor: { name: 'Composite armor', group: 'Fleet systems', icon: '⬡', base: 300, growth: 1.65, max: 100, step: .05, description: 'All allied hull capacity' },
@@ -11,9 +11,9 @@ export const researchCatalog = {
     cooldown: { name: 'Command optimization', group: 'Commander skills', icon: '◷', base: 500, growth: 1.65, max: 20, step: .025, description: 'All commander ability cooldowns' },
     potency: { name: 'Aether tactics', group: 'Commander skills', icon: 'ϟ', base: 600, growth: 1.65, max: 20, step: .05, description: 'Overcharge bonus, shield restoration and barrage damage' }
 };
-export function techRank(key) {
+export function techRank(key, ranks = s.tech) {
     const def = researchCatalog[key];
-    const n = s.tech?.[key];
+    const n = ranks?.[key];
     return def && Number.isFinite(n) ? Math.max(0, Math.min(def.max, Math.floor(n))) : 0;
 }
 export function techCost(key) {
@@ -30,12 +30,12 @@ export function buyTech(key) {
     s.tech[key] = next;
     return true;
 }
-export function shipBuffs(type) {
-    const spec = 1 + techRank(type) * researchCatalog[type].step;
+export function shipBuffs(type, ranks = s.tech) {
+    const spec = 1 + techRank(type, ranks) * researchCatalog[type].step;
     return {
-        damage: spec * (1 + techRank('weapons') * .05),
-        hull: spec * (1 + techRank('armor') * .05),
-        shield: spec * (1 + techRank('shields') * .05)
+        damage: spec * (1 + techRank('weapons', ranks) * .05),
+        hull: spec * (1 + techRank('armor', ranks) * .05),
+        shield: spec * (1 + techRank('shields', ranks) * .05)
     };
 }
 export function commandBuffs(rank = techRank('potency'), cooldown = techRank('cooldown')) {

@@ -755,3 +755,23 @@ body { overflow-x: clip; touch-action: pan-y; }
 @media(min-width:700px) { .tech-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:360px) { .nav button { font-size:9px; } .tech-card { padding:9px; } }
 @media(orientation:landscape) and (max-height:500px) and (max-width:650px) { .nav button { flex-direction:column; gap:2px; font-size:9px; } .nav svg { width:15px; height:15px; } }
+
+/* Research impact: readable exact numbers, local confirmations and restrained cyan feedback. */
+.tech-power-panel { margin:10px 0; padding:13px 15px; border:1px solid #356b70; border-radius:9px; background:linear-gradient(120deg,#143136,#101c29 80%); }
+.tech-power-number { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:4px 0; }
+.tech-power-number b { font-size:30px; line-height:1.15; color:var(--cyan); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; min-width:0; }
+.tech-gain { padding:4px 8px; border-radius:5px; border:1px solid #388477; background:#163e36; color:#83f0c9; font-weight:750; overflow-wrap:anywhere; }
+.tech-preview { margin:0 0 9px; border:1px solid #304e56; border-radius:6px; background:#0a1720; padding:8px 9px; }
+.tech-comparison { display:flex; flex-wrap:wrap; align-items:center; gap:6px 9px; margin:5px 0 3px; font-size:15px; font-variant-numeric:tabular-nums; }
+.tech-comparison span,.tech-comparison b { min-width:0; overflow-wrap:anywhere; }
+.tech-comparison span { color:var(--muted); }
+.tech-comparison b { color:var(--ink); }
+.tech-comparison .tech-arrow { color:var(--cyan); }
+.tech-delta { display:block; }
+.tech-delta.has-gain { color:#83f0c9; font-weight:700; }
+.tech-receipt { display:grid; gap:3px; border:1px solid #418a80; border-left:3px solid var(--cyan); border-radius:6px; background:#133632; padding:9px; margin-top:8px; overflow-wrap:anywhere; }
+.tech-receipt strong { color:var(--cyan); }
+.tech-receipt span { color:#a8f2d4; font-weight:700; }
+.tech-purchased { animation:tech-confirm 1.1s ease-out; }
+@keyframes tech-confirm { 0%,20% { border-color:var(--cyan); box-shadow:0 0 17px #65e4d24d, inset 0 0 18px #65e4d21a; } 100% { box-shadow:none; } }
+@media(prefers-reduced-motion:reduce) { .tech-purchased { animation:none; } }

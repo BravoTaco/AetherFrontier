@@ -766,6 +766,26 @@ body { overflow-x: clip; touch-action: pan-y; }
 @media(max-width:360px) { .nav button { font-size:9px; } .tech-card { padding:9px; } }
 @media(orientation:landscape) and (max-height:500px) and (max-width:650px) { .nav button { flex-direction:column; gap:2px; font-size:9px; } .nav svg { width:15px; height:15px; } }
 
+/* Research impact: readable exact numbers, local confirmations and restrained cyan feedback. */
+.tech-power-panel { margin:10px 0; padding:13px 15px; border:1px solid #356b70; border-radius:9px; background:linear-gradient(120deg,#143136,#101c29 80%); }
+.tech-power-number { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:4px 0; }
+.tech-power-number b { font-size:30px; line-height:1.15; color:var(--cyan); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; min-width:0; }
+.tech-gain { padding:4px 8px; border-radius:5px; border:1px solid #388477; background:#163e36; color:#83f0c9; font-weight:750; overflow-wrap:anywhere; }
+.tech-preview { margin:0 0 9px; border:1px solid #304e56; border-radius:6px; background:#0a1720; padding:8px 9px; }
+.tech-comparison { display:flex; flex-wrap:wrap; align-items:center; gap:6px 9px; margin:5px 0 3px; font-size:15px; font-variant-numeric:tabular-nums; }
+.tech-comparison span,.tech-comparison b { min-width:0; overflow-wrap:anywhere; }
+.tech-comparison span { color:var(--muted); }
+.tech-comparison b { color:var(--ink); }
+.tech-comparison .tech-arrow { color:var(--cyan); }
+.tech-delta { display:block; }
+.tech-delta.has-gain { color:#83f0c9; font-weight:700; }
+.tech-receipt { display:grid; gap:3px; border:1px solid #418a80; border-left:3px solid var(--cyan); border-radius:6px; background:#133632; padding:9px; margin-top:8px; overflow-wrap:anywhere; }
+.tech-receipt strong { color:var(--cyan); }
+.tech-receipt span { color:#a8f2d4; font-weight:700; }
+.tech-purchased { animation:tech-confirm 1.1s ease-out; }
+@keyframes tech-confirm { 0%,20% { border-color:var(--cyan); box-shadow:0 0 17px #65e4d24d, inset 0 0 18px #65e4d21a; } 100% { box-shadow:none; } }
+@media(prefers-reduced-motion:reduce) { .tech-purchased { animation:none; } }
+
 </style>
  </head>
  <body>
@@ -1281,6 +1301,11 @@ body { overflow-x: clip; touch-action: pan-y; }
     <section class="screen" hidden id="research">
      <div class="section-head"><div><div class="eyebrow">AETHER TECHNOLOGY / DEVELOPMENT</div><h2>Research</h2></div></div>
      <div class="tech-bank"><div><div class="eyebrow">AVAILABLE CREDITS</div><b id="techCredits">0</b><small>Credits only · permanent upgrades</small></div><div class="tech-total" id="techTotal">0 ranks unlocked</div></div>
+     <div class="tech-power-panel" id="techPowerPanel">
+      <div class="eyebrow">TOTAL FLEET POWER</div>
+      <div class="tech-power-number"><b id="techPower">0</b><span id="techLastGain" class="tech-gain" hidden></span></div>
+      <small id="techPowerSummary">Preview the exact power gained by researching each system.</small>
+     </div>
      <p class="note">Fleet and ship bonuses apply at the next battle. Commander bonuses apply to the next ability activation. Existing cooldowns do not change.</p>
      <div id="techList"></div>
      <p class="note">Research costs grow by 65% each rank. Ship and fleet bonuses multiply together; each individual track adds its stated bonus per rank. Fleet engineering in the Shipyard remains separate.</p>
@@ -1419,7 +1444,7 @@ body { overflow-x: clip; touch-action: pan-y; }
       </button>
      </div>
      <small class="note">
-      Aether Frontier · V9.5.1 · Web edition
+      Aether Frontier · V9.5.2 · Web edition
      </small>
     </section>
    </div>
@@ -1619,9 +1644,9 @@ const researchCatalog = {
     cooldown: { name: 'Command optimization', group: 'Commander skills', icon: '◷', base: 500, growth: 1.65, max: 20, step: .025, description: 'All commander ability cooldowns' },
     potency: { name: 'Aether tactics', group: 'Commander skills', icon: 'ϟ', base: 600, growth: 1.65, max: 20, step: .05, description: 'Overcharge bonus, shield restoration and barrage damage' }
 };
-function techRank(key) {
+function techRank(key, ranks = s.tech) {
     const def = researchCatalog[key];
-    const n = s.tech?.[key];
+    const n = ranks?.[key];
     return def && Number.isFinite(n) ? Math.max(0, Math.min(def.max, Math.floor(n))) : 0;
 }
 function techCost(key) {
@@ -1638,12 +1663,12 @@ function buyTech(key) {
     s.tech[key] = next;
     return true;
 }
-function shipBuffs(type) {
-    const spec = 1 + techRank(type) * researchCatalog[type].step;
+function shipBuffs(type, ranks = s.tech) {
+    const spec = 1 + techRank(type, ranks) * researchCatalog[type].step;
     return {
-        damage: spec * (1 + techRank('weapons') * .05),
-        hull: spec * (1 + techRank('armor') * .05),
-        shield: spec * (1 + techRank('shields') * .05)
+        damage: spec * (1 + techRank('weapons', ranks) * .05),
+        hull: spec * (1 + techRank('armor', ranks) * .05),
+        shield: spec * (1 + techRank('shields', ranks) * .05)
     };
 }
 function commandBuffs(rank = techRank('potency'), cooldown = techRank('cooldown')) {
@@ -1662,10 +1687,10 @@ const basePower = () => 10 + s.fighter * 12 + s.frigate * 45 + s.dread * 180;
 // Legacy research defines the unmodified fleet budget; new bonuses are
 // applied after normalization, so the normalization cannot cancel them.
 const legacyPower = (rank = s.research) => Math.floor(basePower() * 1.12 ** rank);
-function powerAt(rank = s.research) {
+function powerAt(rank = s.research, ranks = s.tech) {
     let hp = 0, buffedHp = 0, dps = 0, buffedDps = 0;
     for (const [type, count] of [['flagship', 1], ['fighter', s.fighter], ['frigate', s.frigate], ['dread', s.dread]]) {
-        const k = classes[type], p = k.p * count, b = shipBuffs(type);
+        const k = classes[type], p = k.p * count, b = shipBuffs(type, ranks);
         hp += p * (k.h + k.sh);
         buffedHp += p * (k.h * b.hull + k.sh * b.shield);
         dps += p * k.damage;
@@ -1675,6 +1700,14 @@ function powerAt(rank = s.research) {
     return Math.floor(legacyPower(rank) * Math.sqrt(buffedHp / hp * buffedDps / dps) + 1e-9);
 }
 const power = () => powerAt();
+// Use the actual rating calculation with a hypothetical rank map. Never mutate the save.
+function researchPowerPreview(key) {
+    const before = power();
+    const def = Object.hasOwn(researchCatalog, key) ? researchCatalog[key] : null;
+    const rank = techRank(key);
+    const after = !def || rank >= def.max ? before : powerAt(s.research, { ...s.tech, [key]: rank + 1 });
+    return { before, after, gain: after - before };
+}
 function applyShipResearch(units) {
     for (const u of units) {
         const b = shipBuffs(u.type);
@@ -2010,11 +2043,14 @@ function ability(k, now) {
 
 
 // ===== src/research-ui.js =====
-// Research screen: build cards once, update live prices and bonuses without replacing controls.
+// Research screen: live previews use the same calculation as combat recommendations.
 
 
 
-const researchPercent = n => Number((n * 100).toFixed(1)) + '%';
+
+const researchPercent = n => Number((n * 100).toFixed(2)) + '%';
+const exactPower = n => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+let lastPurchase = null, purchaseState = null;
 function techEffect(key, rank) {
     const def = researchCatalog[key];
     if (key === 'cooldown') return '−' + researchPercent(rank * def.step) + ' cooldown';
@@ -2024,17 +2060,49 @@ function techEffect(key, rank) {
     }
     return '+' + researchPercent(rank * def.step);
 }
+function powerMessage(key, gain) {
+    if (key === 'cooldown' || key === 'potency') return 'Ability bonus · not included in passive fleet power';
+    if (gain > 0) return '+' + exactPower(gain) + ' fleet power';
+    if (['fighter', 'frigate', 'dread'].includes(key) && !s[key]) return 'Applies when you build this ship class';
+    return 'Stat bonus · no whole-point power change at this rank';
+}
+function pulse(element) {
+    element.classList.remove('tech-purchased');
+    // Restart the short, CSS-only highlight for consecutive purchases.
+    void element.offsetWidth;
+    element.classList.add('tech-purchased');
+}
 function bindResearch(act) {
     const groups = ['Fleet systems', 'Ship specializations', 'Commander skills'];
-    $('techList').innerHTML = groups.map(group => `<h3 class="list-heading">${group}</h3><div class="tech-grid">${Object.entries(researchCatalog).filter(([, d]) => d.group === group).map(([k,d]) => `<article class="tech-card"><div class="tech-head"><span class="tech-symbol" aria-hidden="true">${d.icon}</span><div><h3>${d.name}</h3><small>${d.description}</small></div><span class="tech-rank" id="tech-rank-${k}"></span></div><div class="tech-effects"><div><small>Current</small><strong id="tech-now-${k}"></strong></div><div><small>Next rank</small><strong id="tech-next-${k}"></strong></div></div><button class="tech-buy" data-tech="${k}" aria-label="Research ${d.name}"></button></article>`).join('')}</div>`).join('');
+    $('techList').innerHTML = groups.map(group => `<h3 class="list-heading">${group}</h3><div class="tech-grid">${Object.entries(researchCatalog).filter(([, d]) => d.group === group).map(([k,d]) => `<article class="tech-card" id="tech-card-${k}"><div class="tech-head"><span class="tech-symbol" aria-hidden="true">${d.icon}</span><div><h3>${d.name}</h3><small>${d.description}</small></div><span class="tech-rank" id="tech-rank-${k}"></span></div><div class="tech-effects"><div><small>Current</small><strong id="tech-now-${k}"></strong></div><div><small>Next rank</small><strong id="tech-next-${k}"></strong></div></div><div class="tech-preview"><div class="eyebrow">NEXT RANK · FLEET POWER</div><div class="tech-comparison"><span id="tech-before-${k}"></span><span class="tech-arrow" aria-hidden="true">→</span><b id="tech-after-${k}"></b></div><small id="tech-delta-${k}" class="tech-delta"></small></div><button class="tech-buy" data-tech="${k}" aria-label="Research ${d.name}"></button><div class="tech-receipt" id="tech-receipt-${k}" role="status" hidden></div></article>`).join('')}</div>`).join('');
     document.querySelectorAll('[data-tech]').forEach(button => button.onclick = () => act(() => {
         const key = button.dataset.tech;
-        if (buyTech(key)) say(researchCatalog[key].name + ' · rank ' + techRank(key) + ' researched.');
+        const before = power(), oldRank = techRank(key);
+        if (!buyTech(key)) return;
+        if (lastPurchase) $('tech-receipt-' + lastPurchase.key).hidden = true;
+        const after = power(), rank = techRank(key), gain = after - before;
+        lastPurchase = { key, before, after, gain, rank };
+        purchaseState = s;
+        const receipt = $('tech-receipt-' + key);
+        receipt.hidden = false;
+        receipt.innerHTML = `<strong>✓ Research complete · rank ${oldRank} → ${rank}</strong><span>${powerMessage(key, gain)}</span><small>${gain > 0 ? exactPower(before) + ' → ' + exactPower(after) + ' power' : techEffect(key, oldRank) + ' → ' + techEffect(key, rank)}</small>`;
+        pulse($('tech-card-' + key));
+        pulse($('techPowerPanel'));
+        say(researchCatalog[key].name + ' · rank ' + rank + ' · ' + powerMessage(key, gain) + '.');
     }));
 }
 function renderResearch() {
+    if (lastPurchase && purchaseState !== s) {
+        $('tech-receipt-' + lastPurchase.key).hidden = true;
+        lastPurchase = null;
+    }
     $('techCredits').textContent = fmt(s.credits);
-    $('techTotal').textContent = Object.keys(researchCatalog).reduce((n,k) => n + techRank(k), 0) + ' ranks unlocked';
+    const totalRanks = Object.keys(researchCatalog).reduce((n,k) => n + techRank(k), 0);
+    $('techTotal').textContent = totalRanks + (totalRanks === 1 ? ' rank unlocked' : ' ranks unlocked');
+    $('techPower').textContent = exactPower(power());
+    $('techLastGain').hidden = !lastPurchase || lastPurchase.gain <= 0;
+    if (lastPurchase && lastPurchase.gain > 0) $('techLastGain').textContent = '+' + exactPower(lastPurchase.gain);
+    $('techPowerSummary').textContent = lastPurchase ? 'Last research: ' + researchCatalog[lastPurchase.key].name + ' · ' + (lastPurchase.gain > 0 ? exactPower(lastPurchase.before) + ' → ' + exactPower(lastPurchase.after) + ' power' : powerMessage(lastPurchase.key, lastPurchase.gain)) : 'Preview the exact power gained by researching each system.';
     for (const [key, def] of Object.entries(researchCatalog)) {
         const rank = techRank(key), cost = techCost(key), maxed = rank >= def.max;
         const button = document.querySelector('[data-tech="' + key + '"]');
@@ -2042,6 +2110,12 @@ function renderResearch() {
         $('tech-rank-' + key).textContent = 'RANK ' + rank;
         $('tech-now-' + key).textContent = techEffect(key, rank);
         $('tech-next-' + key).textContent = maxed ? 'Maximum' : techEffect(key, rank+1);
+        const { before, after, gain } = researchPowerPreview(key);
+        $('tech-before-' + key).textContent = exactPower(before);
+        $('tech-after-' + key).textContent = exactPower(after);
+        const delta = $('tech-delta-' + key);
+        delta.textContent = maxed ? 'Maximum rank reached' : powerMessage(key, gain);
+        delta.classList.toggle('has-gain', !maxed && gain > 0);
         button.disabled = maxed || s.credits < cost;
         button.textContent = maxed ? 'Fully researched' : 'Research · ' + (cost < 1e15 ? cost.toLocaleString('en-US') : cost.toExponential(3)) + ' cr';
     }
