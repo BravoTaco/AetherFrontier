@@ -1,7 +1,7 @@
 // Layered regional scenery. All motion uses a presentation clock, never battle age.
-import { W, H, T, rnd, clamp } from './math.js?v=9.5.8';
-import { $ } from '../dom.js?v=9.5.8';
-import { glow } from './primitives.js?v=9.5.8';
+import { W, H, T, rnd, clamp } from './math.js?v=9.5.9';
+import { $ } from '../dom.js?v=9.5.9';
+import { glow } from './primitives.js?v=9.5.9';
 export const REGION_NAMES = ['Outer Frontier', 'Aether Nebula', 'Forgotten Civilization', 'Corrupted Expanse', 'Event Horizon', 'Ancient Aether Core'];
 const farUrls = [
     "assets/environments/frontier-far-0-v957.webp", "assets/environments/frontier-far-1-v957.webp",

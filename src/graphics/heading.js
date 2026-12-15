@@ -1,5 +1,5 @@
 // Frame-rate independent, visual-only steering for non-flanking spacecraft.
-import { clamp, T } from './math.js?v=9.5.8';
+import { clamp, T } from './math.js?v=9.5.9';
 const TURN_PROFILES = {
     flagship: { rate: 65 * Math.PI / 180, response: 5 },
     frigate: { rate: 65 * Math.PI / 180, response: 5 },

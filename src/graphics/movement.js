@@ -1,6 +1,7 @@
 // Seeded visual fighter routes and slower frigate approaches.
-import { classes } from '../config.js?v=9.5.8';
-import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.8';
+import { classes } from '../config.js?v=9.5.9';
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.9';
+import { arrivalPose } from './transit.js?v=9.5.9';
 let routeEpoch = null;
 let routeCache = new Map();
 function fighterRoute(age, i, e, formationX, formationY, epoch) {
@@ -75,7 +76,7 @@ function frigateRoute(age, i, e, x0, y0, epoch) {
     let w = tt * T / period + phase;
     let drift = (Math.sin(w) - Math.sin(phase)) * 8 * smooth;
     let side = (Math.sin(w * .78 + phase) - Math.sin(phase * 1.78)) * 13 * smooth;
-    return { x: x0 + d * (reach * smooth + drift) - d * 95 * clamp(1 - age / 1.05), y: Math.max(28, Math.min(H - 28, y0 + side)), phase: w, advancing: p < 1 };
+    return { x: x0 + d * (reach * smooth + drift), y: Math.max(28, Math.min(H - 28, y0 + side)), phase: w, advancing: p < 1 };
 }
 export function position(u, m, t, quality) {
     let e = u.id[0] === 'E';
@@ -101,19 +102,18 @@ export function position(u, m, t, quality) {
         y = 150;
     if (e)
         x = W - x;
+    const formation = {x,y};
     if (fast) {
         let route = fighterRoute((u.hp <= 0 && u.dead ? Math.max(0, Math.min(age, (u.dead - m.start) / 1000)) : age) * (quality === 'calm' ? .75 : 1), i, e, x, y, m.start);
-        return { ...u, ...route, k, d, flanking: true };
+        return arrivalPose(u, { ...u, ...route, k, d, flanking: true }, formation, age, quality);
     }
     if (u.type === 'frigate') {
         let ft = u.hp <= 0 && u.dead ? Math.max(0, Math.min(age, (u.dead - m.start) / 1000)) : age;
-        return { ...u, ...frigateRoute(ft, i, e, x, y, m.start), k, d, angle: e ? Math.PI : 0 };
+        return arrivalPose(u, { ...u, ...frigateRoute(ft, i, e, x, y, m.start), k, d, angle: e ? Math.PI : 0 }, formation, age, quality);
     }
     else {
         x += d * move * 4 * Math.sin(w);
         y += move * 3 * Math.cos(w);
     }
-    let entry = clamp(1 - age / 1.05);
-    x -= d * entry * 95;
-    return { ...u, x, y, k, angle: e ? Math.PI : 0, phase: w, d };
+    return arrivalPose(u, { ...u, x, y, k, angle: e ? Math.PI : 0, phase: w, d }, formation, age, quality);
 }

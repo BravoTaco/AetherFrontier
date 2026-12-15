@@ -1,18 +1,19 @@
 // Canvas rendering, camera, visual quality and ship inspection.
-import { s } from '../state.js?v=9.5.8';
-import { $, fmt } from '../dom.js?v=9.5.8';
-import { health } from '../fleet.js?v=9.5.8';
-import { foe, VICTORY_MS } from '../config.js?v=9.5.8';
-import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.8';
-import { glow, line, poly } from './primitives.js?v=9.5.8';
-import { position } from './movement.js?v=9.5.8';
-import { updateEngines, drawEngineTrails } from './engines.js?v=9.5.8';
-import { updateCombatHeadings } from './heading.js?v=9.5.8';
-import { ship, preloadShipSprites } from './ships.js?v=9.5.8';
-import { weapon, weaponImpact } from './effects.js?v=9.5.8';
-import { shieldField, shieldImpact, shieldRecharge, shieldVisualState } from './shields.js?v=9.5.8';
-import { destruction, preloadExplosion } from './explosions.js?v=9.5.8';
-import { background } from './background.js?v=9.5.8';
+import { s } from '../state.js?v=9.5.9';
+import { $, fmt } from '../dom.js?v=9.5.9';
+import { health } from '../fleet.js?v=9.5.9';
+import { foe, VICTORY_MS } from '../config.js?v=9.5.9';
+import { W, H, T, clamp, mix, rnd } from './math.js?v=9.5.9';
+import { glow, line, poly } from './primitives.js?v=9.5.9';
+import { position } from './movement.js?v=9.5.9';
+import { updateEngines, drawEngineTrails } from './engines.js?v=9.5.9';
+import { updateCombatHeadings } from './heading.js?v=9.5.9';
+import { ship, preloadShipSprites } from './ships.js?v=9.5.9';
+import { weapon, weaponImpact } from './effects.js?v=9.5.9';
+import { shieldField, shieldImpact, shieldRecharge, shieldVisualState } from './shields.js?v=9.5.9';
+import { destruction, preloadExplosion } from './explosions.js?v=9.5.9';
+import { departureWindow, departurePose, transitLabel, drawWarp } from './transit.js?v=9.5.9';
+import { background } from './background.js?v=9.5.9';
 const cv = $('battlefield');
 const ctx = cv.getContext('2d');
 cv.width = W * 2;
@@ -37,7 +38,7 @@ function expand(on) {
         $('inspectFloat').hidden = true;
 }
 function inspect() {
-    let a = positions.find(u => u.id === selected && u.hp > 0);
+    let a = positions.find(u => u.id === selected && u.hp > 0 && (u.transit?.alpha ?? 1)>.5);
     let box = $('shipInspect');
     let f = $('inspectFloat');
     box.hidden = !a;
@@ -78,20 +79,25 @@ function frame(ms) {
     region = background(m.i, bc, ms, quality);
     let age = (wall - m.start) / 1000;
     let t = age;
-    positions = [...m.allies, ...m.enemies].map(u => position(u, m, t, quality));
+    const departure = departureWindow(m, wall);
+    const poseAge = departure ? Math.min(age,(departure.start-m.start)/1000) : age;
+    positions = [...m.allies, ...m.enemies].map(u => position(u, m, u.hp<=0?age:poseAge, quality));
     let map = Object.fromEntries(positions.map(u => [u.id, u]));
     const turnDt = headingFrame === null ? 0 : Math.min(.1, Math.max(0, (ms - headingFrame) / 1000));
     const engineDt = headingFrame === null ? 0 : Math.max(0, (ms-headingFrame)/1000);
     headingFrame = ms;
-    updateCombatHeadings(positions, map, m.events, combatHeadings, turnDt);
+    updateCombatHeadings(positions, map, m.events, combatHeadings, departure ? 0 : turnDt);
+    if(departure) {
+        positions = positions.map(u=>departurePose(u,departure,quality));
+        map = Object.fromEntries(positions.map(u=>[u.id,u]));
+    }
     updateEngines(positions,engineHistory,ms/1000,engineDt,quality,region);
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.drawImage(bg, 0, 0, W, H);
     let count = positions.length;
     let desired = autoCamera && quality !== 'calm' ? (count < 5 ? 1.03 : count < 12 ? .99 : count < 32 ? .95 : .92) : 1;
-    let live = positions.filter(u => u.hp > 0);
-    let focus = m.result === 'win' && live.length ? live.reduce((v, u) => v + u.x, 0) / live.length : W / 2;
-    let shake = quality === 'high' && autoCamera ? m.events.some(e => wall - e.at < 200 && (e.kind === 'dread' || e.kind === 'barrage')) ? 1.6 : 0 : 0;
+    let focus = W / 2; // Keep both warp lanes framed; do not chase departing ships.
+    let shake = !departure && quality === 'high' && autoCamera ? m.events.some(e => wall - e.at < 200 && (e.kind === 'dread' || e.kind === 'barrage')) ? 1.6 : 0 : 0;
     view.z = mix(view.z, desired, .065);
     view.x = mix(view.x, W / 2 - focus * view.z, .08);
     view.y = mix(view.y, H / 2 - H / 2 * view.z, .08);
@@ -101,7 +107,8 @@ function frame(ms) {
     ctx.save();
     ctx.translate(view.x + Math.sin(ms * .1) * shake, view.y + Math.cos(ms * .12) * shake);
     ctx.scale(view.z, view.z);
-    drawEngineTrails(ctx,positions,ms/1000,quality,region);
+    drawEngineTrails(ctx,positions.filter(u=>!u.transit),ms/1000,quality,region);
+    for(const a of positions) drawWarp(ctx,a,quality,region);
     for (let e of m.events) {
         let a = map[e.a];
         let b = map[e.b];
@@ -113,7 +120,12 @@ function frame(ms) {
             if (a.dead) destruction(ctx, a, wall - a.dead, quality, region);
             continue;
         }
+        const opacity = a.transit?.alpha ?? 1;
+        if(opacity < .015) continue;
+        ctx.save();
+        ctx.globalAlpha=opacity;
         ship(ctx, a, t, a.id[0] === 'E', quality, region);
+        if(a.transit && (a.transit.phase==='departure' || a.transit.deploy<.7)) {ctx.restore();continue;}
         let w = (a.type === 'dread' ? 34 : 24) * (count > 32 ? .76 : 1);
         let x = a.x - w / 2;
         let y = a.y + 20 * a.k + 4;
@@ -139,10 +151,11 @@ function frame(ms) {
             ctx.stroke();
             ctx.setLineDash([]);
         }
+        ctx.restore();
     }
     for (const e of m.events) {
         const b = map[e.b];
-        if (!b) continue;
+        if (!b || b.transit?.phase==='departure') continue;
         if (e.kind === 'shieldRestore') shieldRecharge(ctx, b, e, wall - e.at, quality, region);
         if (e.kind === 'impact') {
             if (e.shield) shieldImpact(ctx, b, e, wall - e.at, quality, region, map[e.shieldSource || e.a], map[e.breakSource]);
@@ -156,7 +169,7 @@ function frame(ms) {
             continue;
         let b = map[e.b];
         let q = (wall - e.at) / 900;
-        if (!b || q < .18 || q > 1)
+        if (!b || b.transit?.phase==='departure' || q < .18 || q > 1)
             continue;
         ctx.globalAlpha = 1 - q;
         ctx.font = e.crit ? 'bold 12px system-ui' : '10px system-ui';
@@ -177,11 +190,11 @@ function frame(ms) {
     }
     if (m.result === 'loss') {
         ctx.fillStyle = '#081523ed';
-        ctx.fillRect(150, 125, 180, 48);
+        ctx.fillRect(150, 39, 180, 28);
         ctx.fillStyle = '#ff8da2';
         ctx.font = 'bold 18px system-ui';
         ctx.textAlign = 'center';
-        ctx.fillText('FLEET RETREAT', W / 2, 154);
+        ctx.fillText('FLEET RETREAT', W / 2, 59);
     }
     else if (m.result === 'win' && wall >= m.end - VICTORY_MS && wall < m.end && !positions.some(u => u.hp <= 0 && u.dead && wall - u.dead < 300)) {
         let i = m.i;
@@ -189,26 +202,23 @@ function frame(ms) {
         ctx.fillStyle = '#081523ee';
         ctx.strokeStyle = '#55d9bc99';
         ctx.beginPath();
-        ctx.roundRect(63, 105, 354, 98, 9);
+        ctx.roundRect(63, 39, 354, 51, 6);
         ctx.fill();
         ctx.stroke();
         ctx.textAlign = 'center';
         ctx.fillStyle = '#a5ffe9';
-        ctx.font = 'bold 20px system-ui';
-        ctx.fillText('✦ VICTORY', 240, 130);
-        ctx.font = '10px system-ui';
-        ctx.fillStyle = '#a5b9cb';
-        ctx.fillText('SECTOR ' + (i + 1) + ' · ' + 'LOOT EARNED', 240, 146);
+        ctx.font = 'bold 13px system-ui';
+        ctx.fillText('✦ VICTORY · SECTOR ' + (i+1), 240, 54);
         [['ORE', f.ore, '#e4f0f8'], ['AETHER', f.aether, '#62ffe4'], ['CREDITS', f.credits, '#ffd18a'], ['XP', 30 + i * 10, '#b8b6ff']].forEach(([label, n, col], j) => {
             let x = 106 + j * 89;
             ctx.fillStyle = col;
-            ctx.font = 'bold 15px system-ui';
-            ctx.fillText('+' + fmt(n), x, 173, 82);
-            ctx.font = '10px system-ui';
-            ctx.fillText(label, x, 188);
+            ctx.font = 'bold 12px system-ui';
+            ctx.fillText('+' + fmt(n), x, 70, 82);
+            ctx.font = '8px system-ui';
+            ctx.fillText(label, x, 83);
         });
     }
-    $('sceneMode').textContent = (m.result ? 'BATTLE COMPLETE' : m.challenge ? 'CHALLENGE' : 'LIVE COMBAT') + ' · SECTOR ' + (m.i + 1);
+    $('sceneMode').textContent = transitLabel(m,wall) + ' · SECTOR ' + (m.i + 1);
     $('battleHud').hidden = false;
     for (let [id, bar, h] of [['hpOwn', 'ownBar', health(m.allies)], ['hpEnemy', 'hostileBar', health(m.enemies)]]) {
         $(id).textContent = Math.round(h * 100) + '%';
@@ -271,7 +281,7 @@ export function startRenderer() {
         let y = (e.clientY - r.top - (r.height - H * scale) / 2) / scale;
         x = (x - view.x) / view.z;
         y = (y - view.y) / view.z;
-        let a = positions.filter(u => u.hp > 0).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+        let a = positions.filter(u => u.hp > 0 && (u.transit?.alpha ?? 1)>.5).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
         selected = a && Math.hypot(a.x - x, a.y - y) < 30 * a.k + 10 ? a.id : null;
         inspect();
     });

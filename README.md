@@ -1,4 +1,4 @@
-# Aether Frontier — web source (V9.5.8)
+# Aether Frontier — web source (V9.5.9)
 
 A mobile-first interface redesign of the modular V8.6.1 browser game. Five independent screens, a fixed bottom navigation dock, compact resource HUD, shipyard cards, sector map and adjustable damage labels. Combat continues while management screens are open; the canvas renderer skips hidden combat screens. No Android project, framework, package installation, or external assets are required. The existing V8.6 save key (`aether-frontier-v1`) and version 7 save schema are retained. Saves are local to the browser origin; moving to another origin or opening a different file may not carry over an existing save.
 
@@ -157,3 +157,9 @@ Validation: all 44 automated tests passed (seven new environment tests). Mobile-
 - Each later region uses its own atlas, object layout, drift and atmospheric pulse rate. Existing 2.6-second crossfade, continuous clock, prefetch and quality controls remain in place. The first two region configurations are unchanged. No simulation, combat balance, saves, economy, research or ship changes.
 
 Validation: 45/45 automated tests passed; the standalone build succeeded. All four late-region environments loaded without missing assets or JavaScript errors in mobile-sized Chromium (390 × 844). Crossfade overlap and completion verified for each consecutive late-region transition using a test fleet. Physical mobile performance and live GitHub deployment remain unverified.
+
+## V9.5.9 — Fleet transit cinematics
+
+- `src/graphics/transit.js` handles staggered faction-colored warp arrival, formation deployment, and accelerating warp departure. Arrival joins the normal movement route before the first scheduled automatic shot (0.94 seconds). Victory departures use the final 950 ms of the existing result window; emergency warp uses the final 750 ms of a defeat. Only surviving ships depart; destroyed ships retain their explosion positions.
+- The result banner is compact so it does not cover the center of the battlefield. The camera stays centered and the region clock continues during every phase. No changes to damage, battle durations, rewards, or save schema. These are presentation-only sequences; ships still repair and redeploy as before.
+- High quality adds streaks and lens effects; Low uses fewer strokes; Calm uses short motion/fades without warp flashes. No additional image downloads are required.

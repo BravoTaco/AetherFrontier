@@ -1444,7 +1444,7 @@ body { overflow-x: clip; touch-action: pan-y; }
       </button>
      </div>
      <small class="note">
-      Aether Frontier · V9.5.8 · Web edition
+      Aether Frontier · V9.5.9 · Web edition
      </small>
     </section>
    </div>
@@ -2382,8 +2382,130 @@ function line(c, x, y, X, Y, col, w = 1) {
 }
 
 
+// ===== src/graphics/heading.js =====
+// Frame-rate independent, visual-only steering for non-flanking spacecraft.
+
+const TURN_PROFILES = {
+    flagship: { rate: 65 * Math.PI / 180, response: 5 },
+    frigate: { rate: 65 * Math.PI / 180, response: 5 },
+    dread: { rate: 30 * Math.PI / 180, response: 3 }
+};
+function angleDelta(from, to) {
+    return ((to - from + Math.PI) % T + T) % T - Math.PI;
+}
+function steerHeading(from, to, type, seconds) {
+    const profile = TURN_PROFILES[type];
+    if (!profile) return to;
+    const dt = clamp(seconds, 0, .1);
+    const delta = angleDelta(from, to);
+    const step = delta * -Math.expm1(-profile.response * dt);
+    return from + clamp(step, -profile.rate * dt, profile.rate * dt);
+}
+function updateCombatHeadings(positions, map, events, history, dt) {
+    // Only firing events represent aim; splash impacts are not target changes.
+    const shots = new Map();
+    for (const e of events) if (e.flight) shots.set(e.a, e);
+    for (const a of positions) {
+        const steered = Boolean(TURN_PROFILES[a.type]);
+        const previous = history.get(a.id) ?? a.angle;
+        if (steered) a.angle = previous;
+        if (a.hp <= 0) continue;
+        const shot = steered ? shots.get(a.id) : [...events].reverse().find(e => e.a === a.id);
+        const b = (shot && (!steered || map[shot.b]?.hp > 0) && map[shot.b]) ||
+            positions.find(v => v.id[0] !== a.id[0] && v.hp > 0);
+        if (b) {
+            const aim = Math.atan2(b.y - a.y, b.x - a.x);
+            // Preserve the formation-facing arc instead of making capital ships spin 180°.
+            const desired = (a.d < 0 ? Math.PI : 0) +
+                clamp(Math.atan2(b.y - a.y, Math.abs(b.x - a.x)), -.5, .5) * a.d;
+            if (!a.flanking) a.angle = steered ? steerHeading(previous, desired, a.type, dt) : desired;
+            a.turret = steered ? angleDelta(a.angle, aim) : aim - a.angle;
+        }
+        if (steered) history.set(a.id, a.angle);
+    }
+}
+
+
+// ===== src/graphics/transit.js =====
+// Visual-only warp arrival, formation deployment and post-battle departures.
+// Keep the simulation clock authoritative: no added delays or reward changes.
+
+
+const ARRIVAL_SECONDS = .94;
+const easeTransit = p => p*p*(3-2*p);
+const transitIndex = u => Number(u.id.slice(1)) || 0;
+function arrivalPose(u, combat, formation, age, quality) {
+    if(age >= ARRIVAL_SECONDS) return combat;
+    const d = combat.d, facing = d > 0 ? 0 : Math.PI;
+    // Stagger squadrons within the existing one-second deployment window.
+    const delay = (transitIndex(u)%5)*.025 + (u.type==='fighter'?.075:0);
+    const q = clamp((age-delay)/(.70-delay));
+    const deploy = easeTransit(clamp((age-.48)/(ARRIVAL_SECONDS-.48)));
+    const travel = quality==='calm' ? 38 : 104;
+    const x = mix(formation.x - d*travel*(1-q)**3, combat.x, deploy);
+    const y = mix(formation.y, combat.y, deploy);
+    return {...combat,x,y,angle:facing+angleDelta(facing,combat.angle)*deploy,
+        transit:{phase:'arrival',progress:q,alpha:easeTransit(clamp(q*3.5)),direction:facing,
+            energy:Math.sin(Math.PI*q),deploy}};
+}
+function departureWindow(m, wall) {
+    if(!m.result) return null;
+    const duration=m.result==='win'?950:750;
+    const start=m.end-duration;
+    if(wall<start) return null;
+    return {start,progress:clamp((wall-start)/duration),duration};
+}
+function departurePose(u, window, quality) {
+    if(!window || u.hp<=0) return u;
+    const delay=(transitIndex(u)%5)*.035;
+    const p=clamp((window.progress-delay)/(1-delay));
+    // Accelerate along the ship's current heading; no abrupt 180-degree turn.
+    // Fade into a local jump point, so ships need not cross the whole screen.
+    const angle=u.angle||0, distance=(quality==='calm'?24:190)*p*p*p;
+    return {...u,x:u.x+Math.cos(angle)*distance,y:u.y+Math.sin(angle)*distance,
+        transit:{phase:'departure',progress:p,alpha:1-easeTransit(clamp((p-.58)/.42)),direction:angle,
+            energy:easeTransit(p)* (1-clamp((p-.88)/.12))}};
+}
+function transitLabel(m,wall) {
+    const age=(wall-m.start)/1000;
+    if(m.result) return departureWindow(m,wall) ? (m.result==='win'?'FLEET WARP-OUT':'EMERGENCY WARP') : 'BATTLE COMPLETE';
+    if(age<.48) return 'WARP ARRIVAL';
+    if(age<ARRIVAL_SECONDS) return 'FORMATION DEPLOYMENT';
+    return m.challenge?'CHALLENGE':'LIVE COMBAT';
+}
+function drawWarp(c,u,quality,region) {
+    const f=u.transit;
+    if(!f||u.hp<=0||quality==='calm'||f.energy<.015) return;
+    const col=u.id[0]==='A'?'#57f5eb':region===3?'#d38aff':'#ff6a83';
+    const size=({fighter:16,frigate:25,flagship:27,dread:33}[u.type]||20)*u.k;
+    const p=f.progress, e=f.energy;
+    c.save();c.translate(u.x,u.y);c.rotate(f.direction);c.globalCompositeOperation='lighter';
+    // An elongated blue-white lens and a narrow luminous core, not a full-screen flash.
+    const len=size*(1.8+3.2*e), wid=size*(.20+.23*e);
+    const g=c.createRadialGradient(0,0,0,0,0,1);
+    g.addColorStop(0,'#eaffffb0');g.addColorStop(.18,col+'a0');g.addColorStop(.56,col+'35');g.addColorStop(1,col+'00');
+    c.save();c.scale(len,wid);c.globalAlpha=e*.7;c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();
+    const tail=c.createLinearGradient(-len,0,len*.24,0);tail.addColorStop(0,col+'00');tail.addColorStop(.75,col);tail.addColorStop(1,'#ffffff');
+    c.globalAlpha=e*.82;c.strokeStyle=tail;c.lineWidth=Math.max(.6,u.k*1.5);c.beginPath();c.moveTo(-len,0);c.lineTo(len*.24,0);c.stroke();
+    // Expanding local jump aperture and restrained motion streaks.
+    c.globalAlpha=e*.55;c.strokeStyle=col;c.lineWidth=.85;
+    c.beginPath();c.ellipse(-size*.35,0,size*(.14+.2*p),size*(.48+.7*p),0,0,T);c.stroke();
+    if(quality==='high') {
+        const seed=transitIndex(u)+ (u.id[0]==='A'?0:101);
+        for(let i=0;i<5;i++) {
+            const y=(rnd(seed*17+i*11)-.5)*size*1.65;
+            const x=-len*(.45+rnd(seed*3+i*13)*.55);
+            c.globalAlpha=e*(.15+.28*rnd(i+seed));c.lineWidth=.65;
+            c.beginPath();c.moveTo(x,y);c.lineTo(x+size*(.5+e),y*.85);c.stroke();
+        }
+    }
+    c.restore();
+}
+
+
 // ===== src/graphics/movement.js =====
 // Seeded visual fighter routes and slower frigate approaches.
+
 
 
 let routeEpoch = null;
@@ -2460,7 +2582,7 @@ function frigateRoute(age, i, e, x0, y0, epoch) {
     let w = tt * T / period + phase;
     let drift = (Math.sin(w) - Math.sin(phase)) * 8 * smooth;
     let side = (Math.sin(w * .78 + phase) - Math.sin(phase * 1.78)) * 13 * smooth;
-    return { x: x0 + d * (reach * smooth + drift) - d * 95 * clamp(1 - age / 1.05), y: Math.max(28, Math.min(H - 28, y0 + side)), phase: w, advancing: p < 1 };
+    return { x: x0 + d * (reach * smooth + drift), y: Math.max(28, Math.min(H - 28, y0 + side)), phase: w, advancing: p < 1 };
 }
 function position(u, m, t, quality) {
     let e = u.id[0] === 'E';
@@ -2486,65 +2608,20 @@ function position(u, m, t, quality) {
         y = 150;
     if (e)
         x = W - x;
+    const formation = {x,y};
     if (fast) {
         let route = fighterRoute((u.hp <= 0 && u.dead ? Math.max(0, Math.min(age, (u.dead - m.start) / 1000)) : age) * (quality === 'calm' ? .75 : 1), i, e, x, y, m.start);
-        return { ...u, ...route, k, d, flanking: true };
+        return arrivalPose(u, { ...u, ...route, k, d, flanking: true }, formation, age, quality);
     }
     if (u.type === 'frigate') {
         let ft = u.hp <= 0 && u.dead ? Math.max(0, Math.min(age, (u.dead - m.start) / 1000)) : age;
-        return { ...u, ...frigateRoute(ft, i, e, x, y, m.start), k, d, angle: e ? Math.PI : 0 };
+        return arrivalPose(u, { ...u, ...frigateRoute(ft, i, e, x, y, m.start), k, d, angle: e ? Math.PI : 0 }, formation, age, quality);
     }
     else {
         x += d * move * 4 * Math.sin(w);
         y += move * 3 * Math.cos(w);
     }
-    let entry = clamp(1 - age / 1.05);
-    x -= d * entry * 95;
-    return { ...u, x, y, k, angle: e ? Math.PI : 0, phase: w, d };
-}
-
-
-// ===== src/graphics/heading.js =====
-// Frame-rate independent, visual-only steering for non-flanking spacecraft.
-
-const TURN_PROFILES = {
-    flagship: { rate: 65 * Math.PI / 180, response: 5 },
-    frigate: { rate: 65 * Math.PI / 180, response: 5 },
-    dread: { rate: 30 * Math.PI / 180, response: 3 }
-};
-function angleDelta(from, to) {
-    return ((to - from + Math.PI) % T + T) % T - Math.PI;
-}
-function steerHeading(from, to, type, seconds) {
-    const profile = TURN_PROFILES[type];
-    if (!profile) return to;
-    const dt = clamp(seconds, 0, .1);
-    const delta = angleDelta(from, to);
-    const step = delta * -Math.expm1(-profile.response * dt);
-    return from + clamp(step, -profile.rate * dt, profile.rate * dt);
-}
-function updateCombatHeadings(positions, map, events, history, dt) {
-    // Only firing events represent aim; splash impacts are not target changes.
-    const shots = new Map();
-    for (const e of events) if (e.flight) shots.set(e.a, e);
-    for (const a of positions) {
-        const steered = Boolean(TURN_PROFILES[a.type]);
-        const previous = history.get(a.id) ?? a.angle;
-        if (steered) a.angle = previous;
-        if (a.hp <= 0) continue;
-        const shot = steered ? shots.get(a.id) : [...events].reverse().find(e => e.a === a.id);
-        const b = (shot && (!steered || map[shot.b]?.hp > 0) && map[shot.b]) ||
-            positions.find(v => v.id[0] !== a.id[0] && v.hp > 0);
-        if (b) {
-            const aim = Math.atan2(b.y - a.y, b.x - a.x);
-            // Preserve the formation-facing arc instead of making capital ships spin 180°.
-            const desired = (a.d < 0 ? Math.PI : 0) +
-                clamp(Math.atan2(b.y - a.y, Math.abs(b.x - a.x)), -.5, .5) * a.d;
-            if (!a.flanking) a.angle = steered ? steerHeading(previous, desired, a.type, dt) : desired;
-            a.turret = steered ? angleDelta(a.angle, aim) : aim - a.angle;
-        }
-        if (steered) history.set(a.id, a.angle);
-    }
+    return arrivalPose(u, { ...u, x, y, k, angle: e ? Math.PI : 0, phase: w, d }, formation, age, quality);
 }
 
 
@@ -3459,6 +3536,7 @@ function background(i, bc, frameMs, quality) {
 
 
 
+
 const cv = $('battlefield');
 const ctx = cv.getContext('2d');
 cv.width = W * 2;
@@ -3483,7 +3561,7 @@ function expand(on) {
         $('inspectFloat').hidden = true;
 }
 function inspect() {
-    let a = positions.find(u => u.id === selected && u.hp > 0);
+    let a = positions.find(u => u.id === selected && u.hp > 0 && (u.transit?.alpha ?? 1)>.5);
     let box = $('shipInspect');
     let f = $('inspectFloat');
     box.hidden = !a;
@@ -3524,20 +3602,25 @@ function frame(ms) {
     region = background(m.i, bc, ms, quality);
     let age = (wall - m.start) / 1000;
     let t = age;
-    positions = [...m.allies, ...m.enemies].map(u => position(u, m, t, quality));
+    const departure = departureWindow(m, wall);
+    const poseAge = departure ? Math.min(age,(departure.start-m.start)/1000) : age;
+    positions = [...m.allies, ...m.enemies].map(u => position(u, m, u.hp<=0?age:poseAge, quality));
     let map = Object.fromEntries(positions.map(u => [u.id, u]));
     const turnDt = headingFrame === null ? 0 : Math.min(.1, Math.max(0, (ms - headingFrame) / 1000));
     const engineDt = headingFrame === null ? 0 : Math.max(0, (ms-headingFrame)/1000);
     headingFrame = ms;
-    updateCombatHeadings(positions, map, m.events, combatHeadings, turnDt);
+    updateCombatHeadings(positions, map, m.events, combatHeadings, departure ? 0 : turnDt);
+    if(departure) {
+        positions = positions.map(u=>departurePose(u,departure,quality));
+        map = Object.fromEntries(positions.map(u=>[u.id,u]));
+    }
     updateEngines(positions,engineHistory,ms/1000,engineDt,quality,region);
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.drawImage(bg, 0, 0, W, H);
     let count = positions.length;
     let desired = autoCamera && quality !== 'calm' ? (count < 5 ? 1.03 : count < 12 ? .99 : count < 32 ? .95 : .92) : 1;
-    let live = positions.filter(u => u.hp > 0);
-    let focus = m.result === 'win' && live.length ? live.reduce((v, u) => v + u.x, 0) / live.length : W / 2;
-    let shake = quality === 'high' && autoCamera ? m.events.some(e => wall - e.at < 200 && (e.kind === 'dread' || e.kind === 'barrage')) ? 1.6 : 0 : 0;
+    let focus = W / 2; // Keep both warp lanes framed; do not chase departing ships.
+    let shake = !departure && quality === 'high' && autoCamera ? m.events.some(e => wall - e.at < 200 && (e.kind === 'dread' || e.kind === 'barrage')) ? 1.6 : 0 : 0;
     view.z = mix(view.z, desired, .065);
     view.x = mix(view.x, W / 2 - focus * view.z, .08);
     view.y = mix(view.y, H / 2 - H / 2 * view.z, .08);
@@ -3547,7 +3630,8 @@ function frame(ms) {
     ctx.save();
     ctx.translate(view.x + Math.sin(ms * .1) * shake, view.y + Math.cos(ms * .12) * shake);
     ctx.scale(view.z, view.z);
-    drawEngineTrails(ctx,positions,ms/1000,quality,region);
+    drawEngineTrails(ctx,positions.filter(u=>!u.transit),ms/1000,quality,region);
+    for(const a of positions) drawWarp(ctx,a,quality,region);
     for (let e of m.events) {
         let a = map[e.a];
         let b = map[e.b];
@@ -3559,7 +3643,12 @@ function frame(ms) {
             if (a.dead) destruction(ctx, a, wall - a.dead, quality, region);
             continue;
         }
+        const opacity = a.transit?.alpha ?? 1;
+        if(opacity < .015) continue;
+        ctx.save();
+        ctx.globalAlpha=opacity;
         ship(ctx, a, t, a.id[0] === 'E', quality, region);
+        if(a.transit && (a.transit.phase==='departure' || a.transit.deploy<.7)) {ctx.restore();continue;}
         let w = (a.type === 'dread' ? 34 : 24) * (count > 32 ? .76 : 1);
         let x = a.x - w / 2;
         let y = a.y + 20 * a.k + 4;
@@ -3585,10 +3674,11 @@ function frame(ms) {
             ctx.stroke();
             ctx.setLineDash([]);
         }
+        ctx.restore();
     }
     for (const e of m.events) {
         const b = map[e.b];
-        if (!b) continue;
+        if (!b || b.transit?.phase==='departure') continue;
         if (e.kind === 'shieldRestore') shieldRecharge(ctx, b, e, wall - e.at, quality, region);
         if (e.kind === 'impact') {
             if (e.shield) shieldImpact(ctx, b, e, wall - e.at, quality, region, map[e.shieldSource || e.a], map[e.breakSource]);
@@ -3602,7 +3692,7 @@ function frame(ms) {
             continue;
         let b = map[e.b];
         let q = (wall - e.at) / 900;
-        if (!b || q < .18 || q > 1)
+        if (!b || b.transit?.phase==='departure' || q < .18 || q > 1)
             continue;
         ctx.globalAlpha = 1 - q;
         ctx.font = e.crit ? 'bold 12px system-ui' : '10px system-ui';
@@ -3623,11 +3713,11 @@ function frame(ms) {
     }
     if (m.result === 'loss') {
         ctx.fillStyle = '#081523ed';
-        ctx.fillRect(150, 125, 180, 48);
+        ctx.fillRect(150, 39, 180, 28);
         ctx.fillStyle = '#ff8da2';
         ctx.font = 'bold 18px system-ui';
         ctx.textAlign = 'center';
-        ctx.fillText('FLEET RETREAT', W / 2, 154);
+        ctx.fillText('FLEET RETREAT', W / 2, 59);
     }
     else if (m.result === 'win' && wall >= m.end - VICTORY_MS && wall < m.end && !positions.some(u => u.hp <= 0 && u.dead && wall - u.dead < 300)) {
         let i = m.i;
@@ -3635,26 +3725,23 @@ function frame(ms) {
         ctx.fillStyle = '#081523ee';
         ctx.strokeStyle = '#55d9bc99';
         ctx.beginPath();
-        ctx.roundRect(63, 105, 354, 98, 9);
+        ctx.roundRect(63, 39, 354, 51, 6);
         ctx.fill();
         ctx.stroke();
         ctx.textAlign = 'center';
         ctx.fillStyle = '#a5ffe9';
-        ctx.font = 'bold 20px system-ui';
-        ctx.fillText('✦ VICTORY', 240, 130);
-        ctx.font = '10px system-ui';
-        ctx.fillStyle = '#a5b9cb';
-        ctx.fillText('SECTOR ' + (i + 1) + ' · ' + 'LOOT EARNED', 240, 146);
+        ctx.font = 'bold 13px system-ui';
+        ctx.fillText('✦ VICTORY · SECTOR ' + (i+1), 240, 54);
         [['ORE', f.ore, '#e4f0f8'], ['AETHER', f.aether, '#62ffe4'], ['CREDITS', f.credits, '#ffd18a'], ['XP', 30 + i * 10, '#b8b6ff']].forEach(([label, n, col], j) => {
             let x = 106 + j * 89;
             ctx.fillStyle = col;
-            ctx.font = 'bold 15px system-ui';
-            ctx.fillText('+' + fmt(n), x, 173, 82);
-            ctx.font = '10px system-ui';
-            ctx.fillText(label, x, 188);
+            ctx.font = 'bold 12px system-ui';
+            ctx.fillText('+' + fmt(n), x, 70, 82);
+            ctx.font = '8px system-ui';
+            ctx.fillText(label, x, 83);
         });
     }
-    $('sceneMode').textContent = (m.result ? 'BATTLE COMPLETE' : m.challenge ? 'CHALLENGE' : 'LIVE COMBAT') + ' · SECTOR ' + (m.i + 1);
+    $('sceneMode').textContent = transitLabel(m,wall) + ' · SECTOR ' + (m.i + 1);
     $('battleHud').hidden = false;
     for (let [id, bar, h] of [['hpOwn', 'ownBar', health(m.allies)], ['hpEnemy', 'hostileBar', health(m.enemies)]]) {
         $(id).textContent = Math.round(h * 100) + '%';
@@ -3717,7 +3804,7 @@ function startRenderer() {
         let y = (e.clientY - r.top - (r.height - H * scale) / 2) / scale;
         x = (x - view.x) / view.z;
         y = (y - view.y) / view.z;
-        let a = positions.filter(u => u.hp > 0).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+        let a = positions.filter(u => u.hp > 0 && (u.transit?.alpha ?? 1)>.5).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
         selected = a && Math.hypot(a.x - x, a.y - y) < 30 * a.k + 10 ? a.id : null;
         inspect();
     });

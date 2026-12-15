@@ -1,6 +1,6 @@
 // Visual-only destruction. One shared transparent flipbook; bounded draw work per wreck.
-import { T, clamp, rnd } from './math.js?v=9.5.8';
-import { glow, line, poly } from './primitives.js?v=9.5.8';
+import { T, clamp, rnd } from './math.js?v=9.5.9';
+import { glow, line, poly } from './primitives.js?v=9.5.9';
 
 export const EXPLOSION_ATLAS = "assets/effects/explosion-v953.webp";
 export const EXPLOSION_FRAME = 192;

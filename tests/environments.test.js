@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { REGION_NAMES, ENVIRONMENT_ASSET_URLS, environmentAssetsForRegion, regionForSector, environmentBlend, environmentCompositeWeights, environmentQuality, REGION_TRANSITION_SECONDS } from '../src/graphics/background.js?v=9.5.8';
+import { REGION_NAMES, ENVIRONMENT_ASSET_URLS, environmentAssetsForRegion, regionForSector, environmentBlend, environmentCompositeWeights, environmentQuality, REGION_TRANSITION_SECONDS } from '../src/graphics/background.js?v=9.5.9';
 const approx=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} != ${b}`);
 test('regional boundary mapping uses ten sectors per environment and caps at the final region',()=>{
  for(let r=0;r<6;r++){assert.equal(regionForSector(r*10),r);assert.equal(regionForSector(r*10+9),r);}
