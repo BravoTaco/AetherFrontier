@@ -1,4 +1,4 @@
-# Aether Frontier — web source (V9.5.7)
+# Aether Frontier — web source (V9.5.8)
 
 A mobile-first interface redesign of the modular V8.6.1 browser game. Five independent screens, a fixed bottom navigation dock, compact resource HUD, shipyard cards, sector map and adjustable damage labels. Combat continues while management screens are open; the canvas renderer skips hidden combat screens. No Android project, framework, package installation, or external assets are required. The existing V8.6 save key (`aether-frontier-v1`) and version 7 save schema are retained. Saves are local to the browser origin; moving to another origin or opening a different file may not carry over an existing save.
 
@@ -149,3 +149,11 @@ Every credit-research card previews the exact current and next fleet rating usin
 - The existing ship artwork, combat simulation, economy, research, saves and UI navigation are unchanged.
 
 Validation: all 44 automated tests passed (seven new environment tests). Mobile-sized Chromium (390 × 844) rendered both initial regions and verified continued environment time through a mission change and a completed region crossfade. The portable HTML build passed syntax validation. Physical mobile performance, all later regions in live browser gameplay, and GitHub Pages deployment were not verified.
+
+## V9.5.8 — Distinct late-region environments
+
+- Sectors 21–30: golden ruins and a broken orbital arch beneath a warm-lit planet. Sectors 31–40: fractured purple planet, corrupted floating sanctuary and jagged crystal debris. Sectors 41–50: gold accretion disk and fast drifting gravitational debris. Sectors 51+: cyan energy vortex, ancient ring fragments, obelisks and platforms.
+- Four new independently cropped distant paintings and thirteen transparent scenery sprites or fragments (art-derived cutouts from concept artwork, plus two transformed rock variants). Some minor asteroid sprites remain shared. No labels, ships or UI are baked into the distant textures.
+- Each later region uses its own atlas, object layout, drift and atmospheric pulse rate. Existing 2.6-second crossfade, continuous clock, prefetch and quality controls remain in place. The first two region configurations are unchanged. No simulation, combat balance, saves, economy, research or ship changes.
+
+Validation: 45/45 automated tests passed; the standalone build succeeded. All four late-region environments loaded without missing assets or JavaScript errors in mobile-sized Chromium (390 × 844). Crossfade overlap and completion verified for each consecutive late-region transition using a test fleet. Physical mobile performance and live GitHub deployment remain unverified.

@@ -1,28 +1,34 @@
 // Layered regional scenery. All motion uses a presentation clock, never battle age.
-import { W, H, T, rnd, clamp } from './math.js?v=9.5.7';
-import { $ } from '../dom.js?v=9.5.7';
-import { glow } from './primitives.js?v=9.5.7';
+import { W, H, T, rnd, clamp } from './math.js?v=9.5.8';
+import { $ } from '../dom.js?v=9.5.8';
+import { glow } from './primitives.js?v=9.5.8';
 export const REGION_NAMES = ['Outer Frontier', 'Aether Nebula', 'Forgotten Civilization', 'Corrupted Expanse', 'Event Horizon', 'Ancient Aether Core'];
 const farUrls = [
     "assets/environments/frontier-far-0-v957.webp", "assets/environments/frontier-far-1-v957.webp",
-    "assets/environments/frontier-far-2-v957.webp", "assets/environments/frontier-far-3-v957.webp",
-    "assets/environments/frontier-far-4-v957.webp", "assets/environments/frontier-far-5-v957.webp"
+    "assets/environments/frontier-far-2-v958.webp", "assets/environments/frontier-far-3-v958.webp",
+    "assets/environments/frontier-far-4-v958.webp", "assets/environments/frontier-far-5-v958.webp"
 ];
-const layerUrls = {
-    cyan: ["assets/environments/frontier-outpost-v957.webp", "assets/environments/frontier-station-v957.webp", "assets/environments/frontier-gate-v957.webp", "assets/environments/frontier-rock-a-v957.webp", "assets/environments/frontier-rock-b-v957.webp", "assets/environments/frontier-rock-c-v957.webp"],
-    violet: ["assets/environments/frontier-outpost-violet-v957.webp", "assets/environments/frontier-station-violet-v957.webp", "assets/environments/frontier-gate-violet-v957.webp", "assets/environments/frontier-rock-a-violet-v957.webp", "assets/environments/frontier-rock-b-violet-v957.webp", "assets/environments/frontier-rock-c-violet-v957.webp"],
-    gold: ["assets/environments/frontier-outpost-gold-v957.webp", "assets/environments/frontier-station-gold-v957.webp", "assets/environments/frontier-gate-gold-v957.webp", "assets/environments/frontier-rock-a-gold-v957.webp", "assets/environments/frontier-rock-b-gold-v957.webp", "assets/environments/frontier-rock-c-gold-v957.webp"]
-};
-// Midground objects: sprite index, normalized x/y, width (world units), opacity, phase.
+// Each atlas has three midground slots followed by three drifting debris slots.
+// The initial two regions keep their approved atlas. Later regions have their own silhouettes.
+const frontierAtlas = ["assets/environments/frontier-outpost-v957.webp", "assets/environments/frontier-station-v957.webp", "assets/environments/frontier-gate-v957.webp", "assets/environments/frontier-rock-a-v957.webp", "assets/environments/frontier-rock-b-v957.webp", "assets/environments/frontier-rock-c-v957.webp"];
+const regionAtlases = [
+    frontierAtlas, frontierAtlas,
+    ["assets/environments/forgotten-monolith-v958.webp", "assets/environments/forgotten-relic-v958.webp", "assets/environments/forgotten-arch-v958.webp", "assets/environments/forgotten-fragment-v958.webp", "assets/environments/frontier-rock-b-gold-v957.webp", "assets/environments/frontier-rock-c-gold-v957.webp"],
+    ["assets/environments/corrupted-spire-v958.webp", "assets/environments/corrupted-sanctum-v958.webp", "assets/environments/corrupted-shard-v958.webp", "assets/environments/corrupted-shard-v958.webp", "assets/environments/frontier-rock-b-violet-v957.webp", "assets/environments/corrupted-spire-v958.webp"],
+    ["assets/environments/horizon-debris-a-v958.webp", "assets/environments/horizon-debris-b-v958.webp", "assets/environments/horizon-debris-c-v958.webp", "assets/environments/horizon-debris-a-v958.webp", "assets/environments/horizon-debris-b-v958.webp", "assets/environments/horizon-debris-c-v958.webp"],
+    ["assets/environments/core-obelisk-v958.webp", "assets/environments/core-platform-v958.webp", "assets/environments/core-ring-v958.webp", "assets/environments/core-fragment-v958.webp", "assets/environments/frontier-rock-a-v957.webp", "assets/environments/frontier-rock-c-v957.webp"]
+];
+// Midground: sprite index, normalized x/y, width, opacity, phase. Keep tall scenery near edges.
 const regionStyles = [
-    { tint:'cyan', glow:'#30cce9', structures:[[0,.15,.24,84,.78,0],[1,.84,.15,142,.83,1.6]], rocks:9 },
-    { tint:'cyan', glow:'#4affef', structures:[[2,.85,.15,110,.84,1],[1,.19,.15,91,.60,3]], rocks:10 },
-    { tint:'gold', glow:'#d9ac64', structures:[[2,.18,.18,136,.78,2],[1,.84,.19,151,.77,5],[0,.56,.09,55,.44,1]], rocks:7 },
-    { tint:'violet', glow:'#b758ff', structures:[[2,.83,.16,147,.83,2],[1,.10,.23,102,.65,1]], rocks:12 },
-    { tint:'gold', glow:'#f0a34e', structures:[[0,.15,.13,96,.65,2]], rocks:7 },
-    { tint:'cyan', glow:'#77fff0', structures:[[2,.50,.11,139,.70,2],[1,.12,.24,98,.80,3],[1,.88,.19,126,.80,5]], rocks:8 }
+    { glow:'#30cce9', structures:[[0,.15,.24,84,.78,0],[1,.84,.15,142,.83,1.6]], rocks:9, drift:1, pulse:.8, lights:[[.14,.87],[.84,.12]] },
+    { glow:'#4affef', structures:[[2,.85,.15,110,.84,1],[1,.19,.15,91,.60,3]], rocks:10, drift:1, pulse:.8, lights:[[.14,.87],[.84,.12]] },
+    { glow:'#e4bb71', structures:[[2,.85,.045,58,.85,2],[1,.13,.14,93,.85,5],[0,.97,.73,47,.77,1]], rocks:8, drift:.65, pulse:.45, lights:[[.12,.13],[.85,.08]] },
+    { glow:'#b758ff', structures:[[1,.84,.12,142,.92,2],[0,.06,.70,74,.78,1],[2,.10,.13,40,.60,4]], rocks:12, drift:1.15, pulse:1.4, lights:[[.08,.72],[.84,.13]] },
+    { glow:'#f0a34e', structures:[[0,.13,.15,67,.80,2],[1,.88,.82,45,.70,5]], rocks:10, drift:1.45, pulse:.65, lights:[[.89,.12],[.06,.85]] },
+    { glow:'#77fff0', structures:[[2,.81,.03,155,.92,2],[1,.14,.19,103,.88,3],[0,.96,.72,46,.88,5]], rocks:9, drift:.85, pulse:1.1, lights:[[.16,.18],[.81,.10]] }
 ];
-export const ENVIRONMENT_ASSET_URLS = [...farUrls, ...Object.values(layerUrls).flat()];
+export const environmentAssetsForRegion = r => [farUrls[r], ...new Set(regionAtlases[r])];
+export const ENVIRONMENT_ASSET_URLS = [...new Set(farUrls.flatMap((_,r)=>environmentAssetsForRegion(r)))];
 export const regionForSector = sector => Math.min(5, Math.max(0, Math.floor(sector / 10)));
 export const REGION_TRANSITION_SECONDS = 2.6;
 // Snapshot the current mixture on retargeting; a second transition cannot jump or blank.
@@ -60,7 +66,7 @@ function requestEnvironmentImage(url) {
 }
 const readyEnvironmentImage = entry => entry?.img.complete && entry.img.naturalWidth > 0;
 function loadRegion(r) {
-    const entries = [requestEnvironmentImage(farUrls[r]), ...layerUrls[regionStyles[r].tint].map(requestEnvironmentImage)];
+    const entries = environmentAssetsForRegion(r).map(requestEnvironmentImage);
     return entries.every(e=>e.settled || e.img.complete);
 }
 function sprite(c, entry, x,y,width,alpha,angle=0) {
@@ -74,7 +80,7 @@ let environmentLayerCanvas = null;
 function renderRegion(c,r,time,quality) {
     const style = regionStyles[r], q = environmentQuality(quality), t = time;
     const far = requestEnvironmentImage(farUrls[r]);
-    const atlas = layerUrls[style.tint].map(requestEnvironmentImage);
+    const atlas = regionAtlases[r].map(requestEnvironmentImage);
     c.save(); c.setTransform(2,0,0,2,0,0); c.globalAlpha=1;
     c.fillStyle='#040914';c.fillRect(0,0,W,H);
     // Distant layer: slight overscan keeps the canvas covered while the sky moves.
@@ -93,7 +99,7 @@ function renderRegion(c,r,time,quality) {
     }
     // Foreground depth layer: sparse, faster drifting silhouettes, constrained to top/bottom lanes.
     for(let j=0;j<Math.ceil(style.rocks*q.rocks);j++) {
-        const seed=r*101+j*17, speed=.8+rnd(seed+1)*1.5;
+        const seed=r*101+j*17, speed=(.8+rnd(seed+1)*1.5)*style.drift;
         const x=((rnd(seed+2)*(W+72)-t*speed)%(W+72)+W+72)%(W+72)-36;
         const y=(j%3===0? .045+rnd(seed+5)*.095 : .86+rnd(seed+5)*.11)*H;
         const size=8+rnd(seed+3)*18;
@@ -102,8 +108,8 @@ function renderRegion(c,r,time,quality) {
     }
     // Atmospheric energy and dust: bounded draw count, no per-frame texture generation.
     for(let j=0;j<q.glows;j++) {
-        c.globalAlpha=.12+.08*Math.sin(t*.8+j*2+r);
-        glow(c,(j===0?.14:.84)*W,(j===0?.87:.12)*H,50+j*18,style.glow+'55');
+        c.globalAlpha=.12+.08*Math.sin(t*style.pulse+j*2+r);
+        glow(c,style.lights[j][0]*W,style.lights[j][1]*H,50+j*18,style.glow+'55');
     }
     for(let j=0;j<q.stars;j++) {
         const seed=j*19+r*131;

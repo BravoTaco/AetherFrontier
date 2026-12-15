@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { REGION_NAMES, ENVIRONMENT_ASSET_URLS, regionForSector, environmentBlend, environmentCompositeWeights, environmentQuality, REGION_TRANSITION_SECONDS } from '../src/graphics/background.js?v=9.5.7';
+import { REGION_NAMES, ENVIRONMENT_ASSET_URLS, environmentAssetsForRegion, regionForSector, environmentBlend, environmentCompositeWeights, environmentQuality, REGION_TRANSITION_SECONDS } from '../src/graphics/background.js?v=9.5.8';
 const approx=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} != ${b}`);
 test('regional boundary mapping uses ten sectors per environment and caps at the final region',()=>{
  for(let r=0;r<6;r++){assert.equal(regionForSector(r*10),r);assert.equal(regionForSector(r*10+9),r);}
  assert.equal(regionForSector(999),5);assert.equal(regionForSector(-1),0);assert.equal(REGION_NAMES.length,6);
 });
 test('all layered environment assets exist',()=>{
- assert.equal(new Set(ENVIRONMENT_ASSET_URLS).size,24);
+ assert.equal(new Set(ENVIRONMENT_ASSET_URLS).size,ENVIRONMENT_ASSET_URLS.length);
+ assert.ok(ENVIRONMENT_ASSET_URLS.length>24);
  for(const path of ENVIRONMENT_ASSET_URLS) assert.ok(existsSync(new URL('../'+path,import.meta.url)),path);
 });
 test('same-region battles never restart a crossfade',()=>{
@@ -38,4 +39,14 @@ test('low reduces foreground and atmosphere; calm removes motion effects',()=>{
  const high=environmentQuality('high'),low=environmentQuality('low'),calm=environmentQuality('calm');
  assert.ok(low.rocks<high.rocks&&low.stars<high.stars&&low.glows<high.glows);
  assert.deepEqual(calm,{rocks:0,stars:0,glows:0,motion:0});
+});
+
+test('later regions have independent skies and new transparent scenery selections',()=>{
+ const all=Array.from({length:6},(_,r)=>environmentAssetsForRegion(r));
+ assert.equal(new Set(all.map(a=>a[0])).size,6);
+ for(let r=2;r<6;r++) {
+   assert.match(all[r][0],/v958\.webp$/);
+   const others=new Set(all.flatMap((urls,i)=>i===r?[]:urls));
+   assert.ok(all[r].slice(1).filter(u=>!others.has(u)).length>=3);
+ }
 });
