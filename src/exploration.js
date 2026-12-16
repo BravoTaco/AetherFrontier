@@ -1,6 +1,6 @@
 import { s } from './state.js?v=9.6.1';
 import { foe } from './config.js?v=9.6.1';
-import { victoryLoot, workshop, receiveModule } from './progression.js';
+import { victoryLoot, workshop, receiveModule, modules } from './progression.js';
 
 const anomalies = [
     ['Asteroid belt','Every 3s, debris removes 8% of remaining hull from both fleets.','ore'],
@@ -10,17 +10,18 @@ const anomalies = [
     ['Gravity well','All projectiles take an extra half second to arrive.','ore'],
     ['Core breach','Hostile shots deal 20% more damage. Recover a Storm Reactor rank or 10 alloy at max rank.','credits']
 ];
-export function expeditionAt(i) {
+export function expeditionAt(i,elite=false) {
     if (!Number.isInteger(i) || i<0 || i%5!==2) return null;
     const region = Math.min(5,Math.floor(i/10));
     const [name,hazard,resource] = anomalies[region];
     const deep = i%10===7;
-    return {i,region,name:(deep?'Deep ':'')+name,hazard,resource,
-        power:Math.ceil(foe(i).power*(deep?1.45:1.2)), multiplier:deep?5:3, bonus:deep?12:6};
+    return {i,region,elite,name:(elite?'Elite · ':'')+(deep?'Deep ':'')+name,hazard,resource,
+        power:Math.ceil(foe(i).power*(deep?1.45:1.2)*(elite?1.5:1)), multiplier:deep?5:3, bonus:deep?12:6};
 }
-export function queueExpedition(i) {
+export function queueExpedition(i,elite=false) {
     if (!expeditionAt(i) || i>s.highest || s.queued || s.mission.challenge || s.mission.expedition || s.farmTarget!=null || s.expeditionTarget!=null) return false;
     s.expeditionTarget=i;
+    s.eliteRoute=elite;
     return true;
 }
 export function battleSpoils(i,gear,expedition) {
@@ -58,6 +59,13 @@ export function settleExpedition(m) {
         workshop().alloy+=alloy;
         s.explored[i]=(s.explored[i]||0)+1;
         result = 'Victory'+(alloy?' · +'+alloy+' first-clear alloy':'');
+        if (m.expedition.elite) {
+            const id=region%2?'ward':'burst';
+            const spare=!!workshop().ranks[id];
+            receiveModule(id);
+            workshop().latest={id,spare,sector:i+1};
+            result+=' · '+modules[id][0];
+        }
         if (region===2) { receiveModule('rail'); result+=' · Rail Array'; }
         if (region===5 && m.overflowCore) { workshop().alloy+=10; result+=' · +10 alloy'; }
         else if (region===5) result+=' · Storm Reactor';

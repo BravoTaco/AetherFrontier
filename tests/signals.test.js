@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { s, resetState } from '../src/state.js?v=9.6.1';
 import { chooseSignal, resolveSignal, signals } from '../src/signals.js';
 import { startBattle } from '../src/combat.js?v=9.6.1-signals';
-import { stepRegionalTrait, bossShotMultiplier } from '../src/boss.js?v=9.6.1-signals';
+import { stepBossMove, stepRegionalTrait, bossShotMultiplier } from '../src/boss.js?v=9.6.1-signals';
 
 test('pending signal survives farming and cashes out once', () => {
     resetState();
@@ -45,16 +45,18 @@ test('regional attacks drain, repair, punish wrecks and hit exposed hulls', () =
     const ally = {hp:100,maxHp:100,shield:100};
     const host = {hp:50,maxHp:100};
     const m = {boss:true,i:4,start:0,allies:[ally],enemies:[host]};
-    stepRegionalTrait(m,5000);
-    assert.equal(ally.shield,90);
-    assert.equal(host.hp,60);
+    m.bossMove={readyAt:5000,endsAt:5000};
+    m.braceUntil=0;
+    stepBossMove(m,5000);
+    assert.ok(Math.abs(ally.shield-55)<1e-8);
+    assert.equal(host.hp,75);
     m.i=24;
     stepRegionalTrait(m,5000);
-    assert.equal(host.hp,72);
+    assert.equal(host.hp,87);
     m.i=34;
     m.enemies.push({hp:0,dead:6000});
     stepRegionalTrait(m,6000);
-    assert.equal(ally.shield,90*.96);
+    assert.ok(Math.abs(ally.shield-55*.96)<1e-8);
     m.i=44;
     stepRegionalTrait(m,8000);
     assert.equal(ally.hp,100);

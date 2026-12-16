@@ -17,20 +17,27 @@ export function batchQuote(priceAt, selection, limit = Infinity) {
     }
     return { quantity, cost, affordable: quantity > 0 && cost.every(Number.isFinite) && can(cost) };
 }
-export const purchaseQuote = (key, selection = 1) => batchQuote(offset => costs(key, s[key] + offset), selection);
+export function purchaseQuote(key, selection = 1) {
+    const unlock = { frigate: 5, dread: 12 }[key];
+    if (unlock && s.highest + 1 < unlock && !s[key])
+        return { quantity:0, affordable:false, cost:costs(key), unlock };
+    return batchQuote(offset => costs(key, s[key] + offset), selection);
+}
+// Each completed group of five raises output without increasing input demand.
+const milestone = count => 1 + .25 * Math.floor(count / 5);
 export function pay(c) {
     s.ore -= c[0];
     s.aether -= c[1];
     s.credits -= c[2];
 }
 export function rates() {
-    let oreIn = s.drone * 2 * (1 + s.laser * .1);
+    let oreIn = s.drone * 2 * (1 + s.laser * .1) * milestone(s.drone);
     let oreDemand = s.refineryOn ? s.refinery * 3 : 0;
     let oreOut = s.ore > 1e-7 ? oreDemand : Math.min(oreDemand, oreIn);
-    let aeIn = oreOut / 3;
+    let aeIn = oreOut / 3 * milestone(s.refinery);
     let aeDemand = s.tradeOn ? s.trade * .75 : 0;
     let aeOut = s.aether > 1e-7 ? aeDemand : Math.min(aeDemand, aeIn);
-    return { oreIn, oreOut, oreDemand, aeIn, aeOut, aeDemand, crIn: aeOut * 6 };
+    return { oreIn, oreOut, oreDemand, aeIn, aeOut, aeDemand, crIn: aeOut * 6 * milestone(s.trade) };
 }
 export function produce(dt) {
     for (let i = 0; i < 8 && dt > 1e-9; i++) {

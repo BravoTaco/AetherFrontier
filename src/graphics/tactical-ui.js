@@ -76,7 +76,7 @@ function updateFormationMeter(bar, fraction) {
 }
 
 export function renderTacticalBoard(m, wall) {
-    if (boardMission !== m) {
+    if (boardMission !== m || markers.size !== m.allies.length + m.enemies.length) {
         boardMission = m;
         tacticalSelected = null;
         markers.clear();

@@ -214,8 +214,9 @@ export function finish(m, at) {
         s.sector = s.farmTarget;
         s.farmTarget = null;
     }
-    const side = !challenge && s.expeditionTarget <= s.highest ? expeditionAt(s.expeditionTarget) : null;
+    const side = !challenge && s.expeditionTarget <= s.highest ? expeditionAt(s.expeditionTarget,s.eliteRoute) : null;
     s.expeditionTarget = null;
+    s.eliteRoute=false;
     startBattle(at, challenge && target > s.highest, target, side);
 }
 
@@ -228,15 +229,23 @@ function stepLoadout(m, at) {
     if (!allies.length || !enemies.length) return;
     const fortress = doctrine === 'fortress' && elapsed === 5000;
     const siphon = core === 'siphon' && elapsed % 4000 === 0;
-    if (fortress || siphon) {
+    const ward = m.gear?.ward && elapsed % 5000 === 0;
+    if (ward || fortress || siphon) {
         for (const u of allies) {
             const shieldBefore = u.shield;
-            u.shield = Math.min(u.maxShield, u.shield + u.maxShield * (fortress ? .25 : coreStrength(rank) / 100));
+            u.shield = Math.min(u.maxShield, u.shield + u.maxShield * ((fortress ? .25 : 0)+(siphon ? coreStrength(rank)/100 : 0)+(ward ? .12 : 0)));
             if (u.shield > shieldBefore) {
                 m.events.push({ kind: 'shieldRestore', b: u.id, at, shieldBefore, shieldAfter: u.shield });
-                m.pulse = { at, text: fortress ? 'Fortress · Shields restored' : 'Flux Siphon · Shields restored' };
+                m.pulse = { at, text: ward ? 'Ion Ward · Shields restored' : fortress ? 'Fortress · Shields restored' : 'Flux Siphon · Shields restored' };
             }
         }
+    }
+    if (m.gear?.burst && elapsed%4000===0 && enemies.length>1) {
+        const [a,b] = enemies;
+        const dps=allies.reduce((sum,u)=>sum+u.damage*1000/u.cd,0);
+        m.events.push({kind:'arc',a:a.id,b:b.id,at});
+        damage(m,allies[0],b,dps*.45,at,'arc');
+        m.pulse={at,text:'Arc Battery · Secondary strike'};
     }
     if (core !== 'arc' || elapsed % 3000 !== 0) return;
     const source = allies[0];

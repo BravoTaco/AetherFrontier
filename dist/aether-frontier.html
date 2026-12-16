@@ -1209,6 +1209,34 @@ button.shortfall:disabled {
 @media (prefers-reduced-motion:no-preference) {
   #sectorMap .flight-path { animation:route-flow 1.2s linear infinite; }
 }
+.battle-card .challenge-card { padding:6px; margin:0; border-radius:0; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); }
+.challenge-card #skipInfo,.challenge-card .starter-goal { grid-column:1/-1; }
+.challenge-card button { padding:5px; }
+.roster-info,#industryBoost { display:block; font-size:12px; margin:10px 0; color:var(--cyan); }
+.roster-info summary { cursor:pointer; padding:8px 0; }
+#decoyCounter { grid-column:1/-1; color:#ffdc85; }
+#sectorMap .recommended { border:2px solid #ffdf8a; box-shadow:0 0 0 3px #ffbe4444,0 0 18px #ffc57288; }
+#routeRisk,#eliteChoice { display:block; font-size:12px; margin:4px 0; color:#8ff0c5; }
+#routeRisk[data-risk="1"] { color:#ffe29c; }
+#routeRisk[data-risk="2"] { color:#ffb172; }
+#routeRisk[data-risk="3"] { color:#ff92a2; }
+#eliteChoice { color:#e9c2ff; }
+#eliteChoice input { accent-color:#d59aff; }
+#mission .card:has(#mapWindow) { padding:9px; }
+#highestSector { color:var(--cyan); }
+#mapWindow { height:clamp(212px,32dvh,315px); margin-bottom:8px; }
+.star-details { display:grid; grid-template-columns:1fr auto; gap:4px; align-items:center; }
+.star-details > * { grid-column:1/-1; }
+.star-details #systemName { grid-row:1; grid-column:1; }
+.star-details #plotCourse { grid-column:2; grid-row:1/3; margin:0; max-width:135px; }
+.star-details #routeRisk { grid-column:1; grid-row:2; }
+@media(max-width:400px) {
+ .star-details #plotCourse { max-width:110px; padding:5px; }
+ .star-details { padding:6px; }
+}
+@media(min-height:600px) {
+ .battle-view:not(.cinema-expanded) .scene:not(.is-tactical) { max-height:clamp(154px,calc(100dvh - 470px),440px); }
+}
 
 </style>
  </head>
@@ -1371,6 +1399,7 @@ button.shortfall:disabled {
        </div>
        </div>
        <div class="ability-grid" id="battleCommands" role="group" aria-label="Command abilities">
+        <button id="decoyCounter" hidden="">Bypass decoys · Target heavy</button>
         <small id="objectiveProgress" hidden=""></small>
         <span id="buildCue" hidden="" role="status"></span>
         <button id="boost">Overcharge</button>
@@ -1378,6 +1407,21 @@ button.shortfall:disabled {
         <button id="barrage">Barrage</button>
        </div>
       </div>
+     <div class="challenge-card">
+      <div class="starter-goal" id="starterGoal" hidden="">
+       <strong>Build your first interceptor</strong>
+       <small id="starterProgress"></small>
+       <button class="primary" id="starterAction">Open Shipyard</button>
+      </div>
+      <button class="primary" id="quickChallenge">
+       Challenge recommended sector
+      </button>
+      <button hidden="" id="quickNext">
+       Challenge next sector
+      </button>
+      <small id="skipInfo">
+      </small>
+     </div>
       <div class="battle-foot">
        <small id="environmentName">
        </small>
@@ -1401,6 +1445,7 @@ button.shortfall:disabled {
       <div class="drop-actions"><small id="collection"></small><button id="equipDrop">Quick equip</button></div>
      </section>
      <button id="openBuild"><b id="activeBuild"></b><small id="latestCore"></small></button>
+     <details class="roster-info"><summary>Fleet and deployment</summary>
      <div class="combat-summary">
       <div>
        <small>
@@ -1419,6 +1464,7 @@ button.shortfall:disabled {
        </strong>
       </div>
      </div>
+     </details>
      <section id="signalCard" hidden="">
       <div class="eyebrow" id="signalLabel"></div>
       <h3 id="signalName"></h3>
@@ -1428,24 +1474,6 @@ button.shortfall:disabled {
       <div id="signalChoices"><button id="takeSignal"></button><button id="bankSignal"></button></div>
      </section>
      <small id="signalReceipt" role="status" hidden=""></small>
-     <div class="challenge-card">
-      <div class="starter-goal" id="starterGoal" hidden="">
-       <strong>Build your first interceptor</strong>
-       <small id="starterProgress"></small>
-       <button class="primary" id="starterAction">Open Shipyard</button>
-      </div>
-      <div class="eyebrow">
-       PUSH THE FRONTIER
-      </div>
-      <button class="primary" id="quickChallenge">
-       Challenge recommended sector
-      </button>
-      <button hidden="" id="quickNext">
-       Challenge next sector
-      </button>
-      <small id="skipInfo">
-      </small>
-     </div>
      <div class="command-card">
       <div class="row">
        <label class="eyebrow" for="stance">TARGET PRIORITY</label>
@@ -1592,6 +1620,7 @@ button.shortfall:disabled {
       Industrial upgrades
      </h3>
      <label class="batch-control">Purchase quantity <select id="industryBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
+     <p class="note">Every five drones, refineries or beacons add 25% to that production line without extra inputs.</p><strong id="industryBoost"></strong>
      <div class="upgrade-list">
       <article class="upgrade">
        <div class="upgrade-symbol">
@@ -1686,7 +1715,7 @@ button.shortfall:disabled {
      </div>
      <details class="progress-panel" id="forge">
       <summary>Workshop <b id="alloyCount"></b></summary>
-      <p>Wins grant 1 alloy, or 3 for bosses. Bosses always drop a module. Other wins have a 10% chance. Craft a module for 10 alloy, fuse a spare for one rank, or recycle a spare for 4 alloy.</p>
+      <p>Wins grant 1 alloy, or 3 for bosses. Bosses always drop a module. Other wins have a 10% chance. Craft successive copies for 10, 20, 40, 80 and 160 alloy. Fuse one spare per rank up to rank 5, or recycle a spare for 4 alloy.</p>
       <p id="forgeDrop"></p>
       <div id="rack"></div>
       <p id="gearStatus"></p>
@@ -1819,22 +1848,10 @@ button.shortfall:disabled {
        <h2>
         Galaxy map
        </h2>
+       <small>Highest sector <b id="highestSector"></b></small>
       </div>
      </div>
-     <details class="progress-panel" id="goals">
-      <summary>Missions &amp; achievements <b id="claimCount"></b></summary>
-      <p>Repeatable missions bank completed rounds. Claim their alloy here and spend it in the Shipyard workshop.</p>
-      <h3>Missions</h3><div id="orders"></div>
-      <h3 id="medalTitle">Achievements</h3><div id="medals"></div>
-      <p id="claimMessage" role="status"></p>
-     </details>
      <div class="card">
-      <div class="eyebrow">
-       HIGHEST SECTOR UNLOCKED
-      </div>
-      <div class="sector-number" id="highestSector">
-       01
-      </div>
       <div class="chart-controls">
        <button id="chartPrev" aria-label="Previous region">‹</button>
        <div><b id="regionName"></b><small id="regionRange"></small></div>
@@ -1843,17 +1860,19 @@ button.shortfall:disabled {
       <div id="mapWindow" tabindex="0" aria-label="Galaxy chart, scroll to pan when zoomed">
        <div id="sectorMap"></div>
       </div>
+      <div class="star-details">
+       <label id="eliteChoice" hidden=""><input type="checkbox" id="eliteRoute"><span id="elitePrize"></span></label>
+       <b id="routeRisk"></b>
+       <strong id="systemName"></strong><small id="systemIntel"></small><small id="systemRewards"></small>
+       <button class="primary" id="plotCourse"></button>
+       <small id="courseStatus" role="status"></small>
+      </div>
       <div class="chart-controls">
        <button id="locateFleet">Locate fleet</button>
        <button id="zoomOut" aria-label="Zoom out">−</button>
        <button id="zoomIn" aria-label="Zoom in">+</button>
       </div>
       <button hidden="" id="chartAlert"></button>
-      <div class="star-details">
-       <strong id="systemName"></strong><small id="systemIntel"></small><small id="systemRewards"></small>
-       <button class="primary" id="plotCourse"></button>
-       <small id="courseStatus" role="status"></small>
-      </div>
       <div class="farm-picker">
        <label for="farmSector">Farm unlocked sector</label>
        <select id="farmSector"></select>
@@ -1861,6 +1880,13 @@ button.shortfall:disabled {
       </div>
       <small id="farmHistory" class="note"></small>
      </div>
+     <details class="progress-panel" id="goals">
+      <summary>Missions &amp; achievements <b id="claimCount"></b></summary>
+      <p>Repeatable missions bank completed rounds. Claim their alloy here and spend it in the Shipyard workshop.</p>
+      <h3>Missions</h3><div id="orders"></div>
+      <h3 id="medalTitle">Achievements</h3><div id="medals"></div>
+      <p id="claimMessage" role="status"></p>
+     </details>
      <div class="card">
       <div class="eyebrow">
        CURRENT ENGAGEMENT
@@ -2104,7 +2130,7 @@ function say(t) {
 const names = ['Rogue scout', 'Pirate squadron', 'Corrupted frigate', 'Void sentinel', 'Ancient warship', 'Aether overlord'];
 const bossNames = ['Void Leviathan', 'Nebula Ghost Fleet', 'Relic Custodians', 'Corrupted Leviathan', 'Horizon Wardens', 'Core Sentinels'];
 const bossName = i => bossNames[Math.min(bossNames.length - 1, Math.floor(i / 10))];
-const foe = i => ({ name: (i + 1) % 5 === 0 ? 'BOSS · ' + bossName(i) : names[i % names.length] + (i >= names.length ? ' ' + (Math.floor(i / names.length) + 1) : ''), power: Math.ceil(10 * 1.30 ** i * ((i + 1) % 5 === 0 ? 1.25 : 1)), ore: i === 0 ? 18 : Math.ceil(15 * 1.22 ** i), aether: i === 0 ? 4 : Math.ceil(3 * 1.24 ** i), credits: Math.ceil(25 * 1.25 ** i) });
+const foe = i => ({ name: (i + 1) % 5 === 0 ? 'BOSS · ' + bossName(i) : names[i % names.length] + (i >= names.length ? ' ' + (Math.floor(i / names.length) + 1) : ''), power: Math.ceil(10 * 1.30 ** i * (i === 4 ? 1.65 : i === 9 ? 1.85 : (i + 1) % 5 === 0 ? 1.25 : 1)), ore: i === 0 ? 18 : Math.ceil(11 * 1.22 ** i), aether: i === 0 ? 4 : Math.ceil(2.2 * 1.24 ** i), credits: Math.ceil(18 * 1.25 ** i) });
 const catalog = { drone: [25, 0, 0, 1.16], refinery: [55, 0, 0, 1.19], trade: [20, 10, 0, 1.20], laser: [40, 0, 0, 1.23], fighter: [35, 8, 30, 1.18], frigate: [100, 24, 95, 1.23], dread: [320, 75, 300, 1.28], research: [100, 35, 150, 1.35] };
 const STEP = 500;
 const MIN_BATTLE = 8000;
@@ -2146,20 +2172,27 @@ function batchQuote(priceAt, selection, limit = Infinity) {
     }
     return { quantity, cost, affordable: quantity > 0 && cost.every(Number.isFinite) && can(cost) };
 }
-const purchaseQuote = (key, selection = 1) => batchQuote(offset => costs(key, s[key] + offset), selection);
+function purchaseQuote(key, selection = 1) {
+    const unlock = { frigate: 5, dread: 12 }[key];
+    if (unlock && s.highest + 1 < unlock && !s[key])
+        return { quantity:0, affordable:false, cost:costs(key), unlock };
+    return batchQuote(offset => costs(key, s[key] + offset), selection);
+}
+// Each completed group of five raises output without increasing input demand.
+const milestone = count => 1 + .25 * Math.floor(count / 5);
 function pay(c) {
     s.ore -= c[0];
     s.aether -= c[1];
     s.credits -= c[2];
 }
 function rates() {
-    let oreIn = s.drone * 2 * (1 + s.laser * .1);
+    let oreIn = s.drone * 2 * (1 + s.laser * .1) * milestone(s.drone);
     let oreDemand = s.refineryOn ? s.refinery * 3 : 0;
     let oreOut = s.ore > 1e-7 ? oreDemand : Math.min(oreDemand, oreIn);
-    let aeIn = oreOut / 3;
+    let aeIn = oreOut / 3 * milestone(s.refinery);
     let aeDemand = s.tradeOn ? s.trade * .75 : 0;
     let aeOut = s.aether > 1e-7 ? aeDemand : Math.min(aeDemand, aeIn);
-    return { oreIn, oreOut, oreDemand, aeIn, aeOut, aeDemand, crIn: aeOut * 6 };
+    return { oreIn, oreOut, oreDemand, aeIn, aeOut, aeDemand, crIn: aeOut * 6 * milestone(s.trade) };
 }
 function produce(dt) {
     for (let i = 0; i < 8 && dt > 1e-9; i++) {
@@ -2201,7 +2234,13 @@ const modules = {
     lattice: ['Alloy Lattice',1,'Pioneer','durability',3],
     relay: ['Strike Relay',2,'Vanguard','credits',15],
     pump: ['Flux Pump',2,'Bastion','aether',15],
-    rig: ['Salvage Rig',2,'Pioneer','ore',15]
+    rig: ['Salvage Rig',2,'Pioneer','ore',15],
+    burst: ['Arc Battery',0,'Vanguard','damage',3],
+    ward: ['Ion Ward',1,'Bastion','shield',8]
+};
+const relicTraits = {
+    burst: 'Elite routes in regions 1, 3, 5 · Arc to a second enemy every 4s',
+    ward: 'Elite routes in regions 2, 4, 6 · Restore 12% shields every 5s'
 };
 const statLabels = { damage:'damage', fighter:'fighter damage', heavy:'frigate and dread damage',
     hull:'hull', shield:'shields', durability:'hull and shields', credits:'credits', aether:'aether', ore:'ore', loot:'all resources' };
@@ -2218,6 +2257,7 @@ function moduleStats() {
         if (!id) continue;
         const [,,set,stat,value] = modules[id];
         stats[stat] += value * w.ranks[id];
+        if (relicTraits[id]) stats[id] = true;
         sets.push(set);
     }
     if (sets.length === 3 && new Set(sets).size === 1) {
@@ -2244,15 +2284,20 @@ function receiveModule(id) {
     if (!w.ranks[id]) w.ranks[id] = 1;
     else w.spares[id] = (w.spares[id] || 0) + 1;
 }
+const maxModuleRank = 5;
+function craftPrice(id) {
+    const w = workshop();
+    return 10 * 2 ** ((w.ranks[id] || 0) + (w.spares[id] || 0));
+}
 function modifyModule(id, action) {
     if (!Object.hasOwn(modules,id)) return false;
     const w = workshop(), slot = modules[id][1], rank = w.ranks[id] || 0;
     if (action === 'equip' && rank) w.slots[slot] = w.slots[slot] === id ? null : id;
-    else if (action === 'craft' && w.alloy >= 10 && rank < 3 && (w.spares[id] || 0) < 3-rank) {
-        w.alloy -= 10;
+    else if (action === 'craft' && (!relicTraits[id] || rank) && rank + (w.spares[id] || 0) < maxModuleRank && w.alloy >= craftPrice(id)) {
+        w.alloy -= craftPrice(id);
         receiveModule(id);
         w.crafted++;
-    } else if (action === 'fuse' && rank && rank < 3 && w.spares[id]) {
+    } else if (action === 'fuse' && rank && rank < maxModuleRank && w.spares[id]) {
         w.spares[id]--;
         w.ranks[id]++;
     } else if (action === 'recycle' && w.spares[id]) {
@@ -2278,7 +2323,7 @@ function recordBattle(m) {
     // Stable drops for saved and replayed battles.
     const roll = Math.imul(m.start ^ (m.start >>> 16) ^ s.kills, 0x85ebca6b) >>> 0;
     if (s.kills === 1 || m.boss || roll % 10 === 0) {
-        const keys = Object.keys(modules);
+        const keys = Object.keys(modules).filter(id=>!relicTraits[id]);
         const id = keys[(roll >>> 8) % keys.length];
         w.latest = { id, spare:!!w.ranks[id], sector:m.i+1 };
         receiveModule(id);
@@ -2288,8 +2333,8 @@ function recordBattle(m) {
 // Repeatable orders use cumulative totals so offline progress is retained.
 const orders = {
     patrol:['Patrol duty','Win battles',5,4,()=>s.kills],
-    rescue:['Safe passage','Win with all formations alive',4,5,()=>s.records?.intact],
-    push:['Pathfinder','Win sector challenges',2,8,()=>s.records?.clears],
+    rescue:['Safe passage','Win with all formations alive',4,3,()=>s.records?.intact],
+    push:['Pathfinder','Win sector challenges',2,5,()=>s.records?.clears],
     aid:['First responder','Complete encounter objectives',2,10,()=>s.contractWins]
 };
 const medals = {
@@ -2333,17 +2378,18 @@ const anomalies = [
     ['Gravity well','All projectiles take an extra half second to arrive.','ore'],
     ['Core breach','Hostile shots deal 20% more damage. Recover a Storm Reactor rank or 10 alloy at max rank.','credits']
 ];
-function expeditionAt(i) {
+function expeditionAt(i,elite=false) {
     if (!Number.isInteger(i) || i<0 || i%5!==2) return null;
     const region = Math.min(5,Math.floor(i/10));
     const [name,hazard,resource] = anomalies[region];
     const deep = i%10===7;
-    return {i,region,name:(deep?'Deep ':'')+name,hazard,resource,
-        power:Math.ceil(foe(i).power*(deep?1.45:1.2)), multiplier:deep?5:3, bonus:deep?12:6};
+    return {i,region,elite,name:(elite?'Elite · ':'')+(deep?'Deep ':'')+name,hazard,resource,
+        power:Math.ceil(foe(i).power*(deep?1.45:1.2)*(elite?1.5:1)), multiplier:deep?5:3, bonus:deep?12:6};
 }
-function queueExpedition(i) {
+function queueExpedition(i,elite=false) {
     if (!expeditionAt(i) || i>s.highest || s.queued || s.mission.challenge || s.mission.expedition || s.farmTarget!=null || s.expeditionTarget!=null) return false;
     s.expeditionTarget=i;
+    s.eliteRoute=elite;
     return true;
 }
 function battleSpoils(i,gear,expedition) {
@@ -2381,6 +2427,13 @@ function settleExpedition(m) {
         workshop().alloy+=alloy;
         s.explored[i]=(s.explored[i]||0)+1;
         result = 'Victory'+(alloy?' · +'+alloy+' first-clear alloy':'');
+        if (m.expedition.elite) {
+            const id=region%2?'ward':'burst';
+            const spare=!!workshop().ranks[id];
+            receiveModule(id);
+            workshop().latest={id,spare,sector:i+1};
+            result+=' · '+modules[id][0];
+        }
         if (region===2) { receiveModule('rail'); result+=' · Rail Array'; }
         if (region===5 && m.overflowCore) { workshop().alloy+=10; result+=' · +10 alloy'; }
         else if (region===5) result+=' · Storm Reactor';
@@ -2679,6 +2732,10 @@ const protocols = [
 ];
 
 function bossProtocol(sector) {
+    if (sector === 4) return { name:'Shield siphon', hint:'Block with Shield Pulse.', kind:'siphon', duration:0 };
+    if (sector === 9) return { name:'Reinforcements', hint:'Save Barrage for the new wave.', kind:'wave', duration:0 };
+    if (sector === 14) return { name:'Ghost ambush', hint:'Overcharge to expose the fleet.', kind:'ambush', duration:3000 };
+    if (sector === 19) return { name:'Decoy screen', hint:'Target heavy to bypass decoys.', kind:'decoy', duration:4500 };
     return protocols[Math.min(protocols.length - 1, Math.floor(sector / 10))];
 }
 
@@ -2687,14 +2744,34 @@ function stepBossMove(m, at) {
     const protocol = bossProtocol(m.i);
     if (!protocol) return;
     if (!m.bossMove) {
-        if (health(m.enemies) <= .65 && alive(m.enemies).length > 0)
+        if (health(m.enemies) <= (protocol.kind === 'wave' ? .5 : .65) && alive(m.enemies).length > 0)
             m.bossMove = { readyAt: at + windupMs, endsAt: at + windupMs + protocol.duration, resolved: false, disrupted: false };
         return;
     }
     const move = m.bossMove;
     if (move.resolved || move.disrupted || at < move.readyAt) return;
     move.resolved = true;
-    if (protocol.kind === 'surge') {
+    if (!alive(m.enemies).length) return;
+    if (protocol.kind === 'siphon') {
+        if (at < m.braceUntil) move.disrupted = true;
+        else {
+            const host = alive(m.enemies).sort((a,b)=>b.maxHp-a.maxHp)[0];
+            let drained = 0;
+            for (const u of alive(m.allies)) {
+                drained += u.shield * .45;
+                u.shield *= .55;
+            }
+            host.hp = Math.min(host.maxHp, host.hp + Math.min(drained,host.maxHp*.25));
+        }
+    } else if (protocol.kind === 'wave') {
+        const budget = m.enemies.reduce((sum,u)=>sum+u.p,0);
+        for (let n=0;n<2;n++) {
+            const escort = unit('fighter',1,m.enemies.length,true,budget*.1/12);
+            escort.next=at+500;
+            m.enemies.push(escort);
+        }
+        m.pulse={at,text:'Two escort wings deployed'};
+    } else if (protocol.kind === 'surge') {
         for (const u of alive(m.enemies)) {
             const shieldBefore = u.shield;
             u.shield = Math.min(u.maxShield, u.shield + u.maxShield * .35);
@@ -2722,7 +2799,11 @@ function disruptBossSurge(m, at) {
 
 function bossShotMultiplier(m, a, b, at, stance) {
     const multiplier = protocolMultiplier(m, a, b, at, stance);
-    if (!m.boss || a.id[0] !== 'A') return multiplier;
+    if (!m.boss) return multiplier;
+    if (a.id[0] !== 'A') {
+        const move=m.bossMove;
+        return m.i===14 && move?.resolved && at<move.endsAt && at>=m.boostUntil ? 1.4 : 1;
+    }
     const region = Math.floor(m.i / 10);
     const screened = region === 1 && b.shield && m.build?.core !== 'prism';
     const armored = region >= 5 && !b.shield && m.build?.doctrine !== 'siege';
@@ -2733,6 +2814,8 @@ function protocolMultiplier(m, a, b, at, stance) {
     const move = m.bossMove;
     if (!move?.resolved || move.disrupted || at >= move.endsAt || a.id[0] !== 'A') return 1;
     switch (bossProtocol(m.i)?.kind) {
+        case 'decoy': return stance === 'heavy' ? 1 : .45;
+        case 'ambush': return at < m.boostUntil ? 1 : .35;
         case 'veil': return at < m.boostUntil ? 1 : .65;
         case 'surge': return .8;
         case 'lockdown': return stance === 'heavy' || b.type === 'dread' ? 1 : .65;
@@ -2740,15 +2823,18 @@ function protocolMultiplier(m, a, b, at, stance) {
     }
 }
 
-function bossMoveStatus(m, at) {
+function bossMoveStatus(m, at, stance) {
     if (!m.boss || m.result) return '';
     const protocol = bossProtocol(m.i);
     if (!protocol) return '';
     const move = m.bossMove;
-    if (!move) return protocol.name + ' at 65% enemy health · ' + protocol.hint;
+    if (!move) return protocol.name + (protocol.kind==='wave' ? ' at 50% enemy health · ' : ' at 65% enemy health · ') + protocol.hint;
     if (move.disrupted) return protocol.name + ' disrupted';
     if (at < move.readyAt)
         return protocol.name + ' in ' + Math.ceil((move.readyAt - at) / 1000) + 's · ' + protocol.hint;
+    if (protocol.kind==='ambush' && at<move.endsAt && at<m.boostUntil) return 'Ambush exposed · Overcharge active';
+    if (protocol.kind==='wave') return 'Escorts deployed · Use Barrage.';
+    if (protocol.kind==='decoy' && at < move.endsAt && stance==='heavy') return 'Decoys bypassed';
     if (at < move.endsAt) return protocol.name + ' active · ' + protocol.hint;
     return protocol.name + (protocol.duration ? ' ended' : ' fired');
 }
@@ -2757,7 +2843,7 @@ function bossCounter(m, at, cooldowns) {
     const move = m.bossMove;
     if (!m.boss || m.result || !move || move.disrupted || at >= move.endsAt) return null;
     const kind = bossProtocol(m.i)?.kind;
-    const key = { veil: 'boost', lance: 'brace', shear: 'brace', surge: 'barrage' }[kind];
+    const key = { siphon:'brace', ambush:'boost', veil: 'boost', lance: 'brace', shear: 'brace', surge: 'barrage' }[kind];
     if (!key) return null;
     const active = at >= move.readyAt;
     const deadline = active ? move.endsAt : move.readyAt;
@@ -2782,6 +2868,10 @@ const traits = [
 ];
 
 function regionalTrait(i) {
+    if (i===4) return 'Shield siphon · Shield Pulse blocks the drain and prevents repairs.';
+    if (i===9) return 'Two escort wings arrive after half health. Hold Barrage for their arrival.';
+    if (i===14) return 'Ghost ambush · Overcharge reveals cloaked attackers and cancels their damage bonus.';
+    if (i===19) return 'Decoy screen · Target heavy to avoid wasting 55% of shot damage.';
     return (i + 1) % 5 === 0 ? traits[Math.min(5, Math.floor(i / 10))] : '';
 }
 
@@ -2792,16 +2882,7 @@ function stepRegionalTrait(m, at) {
     const enemies = alive(m.enemies), allies = alive(m.allies);
     if (!enemies.length || !allies.length) return;
     let text;
-    if (region === 0 && age === 5000) {
-        let drained = 0;
-        for (const u of allies) {
-            drained += u.shield * .1;
-            u.shield *= .9;
-        }
-        const host = enemies.reduce((a,b) => a.maxHp > b.maxHp ? a : b);
-        host.hp = Math.min(host.maxHp, host.hp + Math.min(drained, host.maxHp * .15));
-        text = drained ? 'Feeding frenzy · Shields drained' : 'Feeding frenzy · No shields to drain';
-    } else if (region === 2 && age === 5000) {
+    if (region === 2 && age === 5000) {
         for (const u of enemies) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * .12);
         text = 'Repair network · Hostile hulls restored';
     } else if (region === 3) {
@@ -3039,8 +3120,9 @@ function finish(m, at) {
         s.sector = s.farmTarget;
         s.farmTarget = null;
     }
-    const side = !challenge && s.expeditionTarget <= s.highest ? expeditionAt(s.expeditionTarget) : null;
+    const side = !challenge && s.expeditionTarget <= s.highest ? expeditionAt(s.expeditionTarget,s.eliteRoute) : null;
     s.expeditionTarget = null;
+    s.eliteRoute=false;
     startBattle(at, challenge && target > s.highest, target, side);
 }
 
@@ -3053,15 +3135,23 @@ function stepLoadout(m, at) {
     if (!allies.length || !enemies.length) return;
     const fortress = doctrine === 'fortress' && elapsed === 5000;
     const siphon = core === 'siphon' && elapsed % 4000 === 0;
-    if (fortress || siphon) {
+    const ward = m.gear?.ward && elapsed % 5000 === 0;
+    if (ward || fortress || siphon) {
         for (const u of allies) {
             const shieldBefore = u.shield;
-            u.shield = Math.min(u.maxShield, u.shield + u.maxShield * (fortress ? .25 : coreStrength(rank) / 100));
+            u.shield = Math.min(u.maxShield, u.shield + u.maxShield * ((fortress ? .25 : 0)+(siphon ? coreStrength(rank)/100 : 0)+(ward ? .12 : 0)));
             if (u.shield > shieldBefore) {
                 m.events.push({ kind: 'shieldRestore', b: u.id, at, shieldBefore, shieldAfter: u.shield });
-                m.pulse = { at, text: fortress ? 'Fortress · Shields restored' : 'Flux Siphon · Shields restored' };
+                m.pulse = { at, text: ward ? 'Ion Ward · Shields restored' : fortress ? 'Fortress · Shields restored' : 'Flux Siphon · Shields restored' };
             }
         }
+    }
+    if (m.gear?.burst && elapsed%4000===0 && enemies.length>1) {
+        const [a,b] = enemies;
+        const dps=allies.reduce((sum,u)=>sum+u.damage*1000/u.cd,0);
+        m.events.push({kind:'arc',a:a.id,b:b.id,at});
+        damage(m,allies[0],b,dps*.45,at,'arc');
+        m.pulse={at,text:'Arc Battery · Secondary strike'};
     }
     if (core !== 'arc' || elapsed % 3000 !== 0) return;
     const source = allies[0];
@@ -3457,6 +3547,7 @@ const positionsChart = [[10,24],[30,15],[50,23],[70,15],[90,26],[90,74],[70,85],
 const chartOffset = j => j===10 ? 2 : j===11 ? 7 : j;
 let chart, pick, branch, chartState, chartKey, zoom=1;
 function selectSystem(i,side=false) {
+    if (side && (pick!==i || !branch)) $('eliteRoute').checked = s.expeditionTarget===i ? !!s.eliteRoute : s.mission.expedition?.i===i && !!s.mission.expedition.elite;
     chart=Math.floor(i/10);
     pick=i;
     branch=side;
@@ -3498,12 +3589,13 @@ function bindGalaxy(act,challenge) {
         viewport.scrollTop=drag.top+drag.y-e.clientY;
     };
     viewport.onpointerup=viewport.onpointercancel=()=>{drag=null;};
+    $('eliteRoute').onchange=renderGalaxy;
     $('plotCourse').onclick=()=>{
-        const i=pick, side=branch;
+        const i=pick, side=branch, elite=$('eliteRoute').checked;
         const unlocked=i<=s.highest;
         act(()=>{
-            if (side && s.expeditionTarget===i) s.expeditionTarget=null;
-            else if (side) queueExpedition(i);
+            if (side && s.expeditionTarget===i) { s.expeditionTarget=null; s.eliteRoute=false; }
+            else if (side) queueExpedition(i,elite);
             else if (!unlocked && i<=recommended()) challenge(i);
             else if (unlocked && !s.mission.challenge && !s.queued && s.expeditionTarget==null)
                 s.farmTarget=i===s.sector?null:i;
@@ -3529,13 +3621,19 @@ function drawChart(first) {
         button.style.left=x+'%';
         button.style.top=y+'%';
         button.className=side?'spur-node':(i+1)%5===0?'boss-node':'';
-        button.onclick=()=>selectSystem(i,side);
+        button.onclick=()=>{
+            selectSystem(i,side);
+            const bottom=$('plotCourse').getBoundingClientRect().bottom;
+            const edge=document.querySelector('.nav').getBoundingClientRect().top-8;
+            if (bottom>edge) window.scrollBy(0,bottom-edge);
+        };
         board.append(button);
     });
 }
 function renderGalaxy() {
     if (chartState!==s) {
         chartState=s;
+        $('eliteRoute').checked=!!(s.eliteRoute || s.mission.expedition?.elite);
         chartKey=null;
         pick=s.mission.i;
         branch=!!s.mission.expedition;
@@ -3543,7 +3641,7 @@ function renderGalaxy() {
         zoomChart(1);
     }
     const first=chart*10, next=recommended(), m=s.mission;
-    const key=[chart,pick,branch,m.i,m.challenge,!!m.expedition,s.highest,s.sector,s.queued,s.challengeTarget,s.farmTarget,s.expeditionTarget,next,power(),!!s.signal,s.signal?.accepted,s.expeditionReport,JSON.stringify(s.explored),JSON.stringify(s.workshop?.slots),JSON.stringify(s.workshop?.ranks)].join('|');
+    const key=[$('eliteRoute').checked,chart,pick,branch,m.i,m.challenge,!!m.expedition,s.highest,s.sector,s.queued,s.challengeTarget,s.farmTarget,s.expeditionTarget,next,power(),!!s.signal,s.signal?.accepted,s.expeditionReport,JSON.stringify(s.explored),JSON.stringify(s.workshop?.slots),JSON.stringify(s.workshop?.ranks)].join('|');
     if (key===chartKey) return;
     chartKey=key;
     if ($('sectorMap').dataset.chart!==String(chart)) {
@@ -3551,7 +3649,7 @@ function renderGalaxy() {
         $('sectorMap').dataset.chart=chart;
         zoomChart(1);
     }
-    $('regionName').textContent=REGION_NAMES[regionForSector(first)];
+    $('regionName').textContent=(regionForSector(first)+1)+' · '+REGION_NAMES[regionForSector(first)];
     $('regionRange').textContent='Sectors '+(first+1)+'–'+(first+10);
     $('chartPrev').disabled=!chart;
     $('chartNext').disabled=chart>=Math.max(5,Math.floor((s.highest+1)/10));
@@ -3573,15 +3671,26 @@ function renderGalaxy() {
             i===next?(s.signal?.accepted?'Mission':'Target'):(i+1)%5===0?'Boss':open?'Open':'Locked';
         button.classList.toggle('charted',open);
         button.classList.toggle('live',live);
+        button.classList.toggle('recommended',!side && i===next);
         button.classList.toggle('plotted',queued);
         button.setAttribute('aria-pressed',String(i===pick&&side===branch));
         button.setAttribute('aria-label',(side?'Signal near sector ':'Sector ')+(i+1)+' · '+tag);
         button.innerHTML=(side?(open?'✦':'?'):i+1)+'<small>'+tag+'</small>';
     });
-    const open=pick<=s.highest, event=branch?expeditionAt(pick):null;
+    const open=pick<=s.highest, event=branch?expeditionAt(pick,$('eliteRoute').checked):null;
     const hidden=branch&&!open;
+    $('eliteChoice').hidden=!branch||!open;
+    $('eliteRoute').disabled=s.expeditionTarget!=null||!!m.expedition;
+    if (event) $('elitePrize').textContent='Elite · +50% enemy power · '+(event.region%2?'Ion Ward':'Arc Battery');
     const loot=battleSpoils(pick,moduleStats(),event);
     const fmtN=formatCostValue;
+    const ratio=power()/loot.power;
+    const risk=ratio>=1.25?0:ratio>=1?1:ratio>=.8?2:3;
+    const rating=$('routeRisk');
+    rating.hidden=hidden;
+    rating.dataset.risk=risk;
+    rating.textContent=['Favorable','Contested','Dangerous','Overwhelming'][risk]+' · Fleet '+Math.round(ratio*100)+'% of enemy power';
+    $('mapWindow').classList.toggle('surveying',branch);
     $('systemName').textContent=hidden?'Unknown signal':(event?.name || foe(pick).name)+' · S'+(pick+1);
     $('systemIntel').textContent=hidden?'Unlock Sector '+(pick+1)+' to identify this route.':event?
         event.hazard+' '+event.multiplier+'× '+event.resource+'. '+(s.explored?.[pick]?'Cleared '+s.explored[pick]+' times.':'First win +'+event.bonus+' alloy.')+' Return to farm after one battle.':
@@ -3592,9 +3701,9 @@ function renderGalaxy() {
     const action=$('plotCourse');
     action.disabled=!cancel && (busy || (branch?(hidden || !!m.expedition || s.farmTarget!=null):
         open?(pick===(s.farmTarget??s.sector)):pick>next||s.farmTarget!=null));
-    action.textContent=cancel?'Cancel expedition':hidden?'Uncharted':branch?'Queue expedition':!open?(pick<=next?'Challenge sector '+(pick+1):'Locked'):pick===s.sector?(s.farmTarget!=null?'Cancel farm switch':'Current farm'):'Farm sector '+(pick+1);
+    action.textContent=cancel?'Cancel expedition':hidden?'Uncharted':branch?(event.elite?'Queue elite':'Queue expedition'):!open?(pick<=next?'Challenge sector '+(pick+1):'Locked'):pick===s.sector?(s.farmTarget!=null?'Cancel farm switch':'Current farm'):'Farm sector '+(pick+1);
     $('courseStatus').textContent = destination!=null ?
-        'Queued · '+(s.expeditionTarget!=null ? expeditionAt(destination).name : (s.queued?'Challenge':'Farm')+' S'+(destination+1)) :
+        'Queued · '+(s.expeditionTarget!=null ? expeditionAt(destination,s.eliteRoute).name : (s.queued?'Challenge':'Farm')+' S'+(destination+1)) :
         m.expedition?'Exploring '+m.expedition.name:s.expeditionReport||'';
     $('chartAlert').textContent = s.signal ? (s.signal.accepted?'Mission on next challenge':'Incoming signal · Open Combat') : '';
     $('chartAlert').hidden = !s.signal;
@@ -3653,9 +3762,10 @@ function bindProgression(act) {
             const button = document.createElement('button');
             button.dataset.action = action;
             button.onclick = () => act(() => {
+                const price = craftPrice(id);
                 if (!modifyModule(id,action)) return;
                 const equipped = workshop().slots.includes(id);
-                const result = {equip:equipped?'Equipped next battle':'Removed next battle',craft:'Crafted · −10 alloy',fuse:'Fused · Rank '+workshop().ranks[id],recycle:'Recycled · +4 alloy'};
+                const result = {equip:equipped?'Equipped next battle':'Removed next battle',craft:'Crafted · −'+price+' alloy',fuse:'Fused · Rank '+workshop().ranks[id],recycle:'Recycled · +4 alloy'};
                 $('forgeMessage').textContent = name+' · '+result[action];
                 sound('buy');
             });
@@ -3683,14 +3793,16 @@ function renderForge(w) {
         const equipped = w.slots[slot]===id;
         row.classList.toggle('installed',equipped);
         row.querySelector('b').textContent = name+(equipped?' · Equipped':'');
-        row.querySelector('div').textContent = (rank?'R'+rank+'/3':'Blueprint')+' · +'+amount*(rank||1)+'% '+statLabels[stat]+(rank && rank<3?' → '+amount*(rank+1)+'%':'')+' · '+spare+' spare';
+        row.querySelector('div').textContent = (rank?'R'+rank+'/'+maxModuleRank:'Blueprint')+' · +'+amount*(rank||1)+'% '+statLabels[stat]+(rank && rank<maxModuleRank?' → '+amount*(rank+1)+'%':'')+' · '+spare+' spare';
         const [equip,craft,fuse,recycle] = row.querySelectorAll('button');
         equip.hidden = !rank;
         equip.textContent = equipped?'Remove':'Equip';
-        craft.hidden = rank+spare>=3;
-        craft.disabled = w.alloy<10;
-        craft.textContent = (rank?'Craft spare':'Craft')+' · 10'+(craft.disabled?' (need '+(10-w.alloy)+')':'');
-        fuse.hidden = !rank || rank===3;
+        craft.hidden = rank+spare>=maxModuleRank || (!!relicTraits[id] && !rank);
+        if (relicTraits[id]) row.querySelector('div').textContent += ' · '+relicTraits[id];
+        const price = craftPrice(id);
+        craft.disabled = w.alloy<price;
+        craft.textContent = (rank?'Craft spare':'Craft')+' · '+price+(craft.disabled?' (need '+(price-w.alloy)+')':'');
+        fuse.hidden = !rank || rank===maxModuleRank;
         fuse.disabled = !spare;
         fuse.textContent = 'Fuse · 1 spare';
         recycle.hidden = !spare;
@@ -4123,7 +4235,7 @@ function powerMessage(key, gain) {
     if (['fighter', 'frigate', 'dread'].includes(key) && !s[key]) return 'Applies when you build this ship class';
     return 'Stat bonus · no whole-point power change at this rank';
 }
-function pulse(element) {
+function pulseResearchCard(element) {
     element.classList.remove('tech-purchased');
     // Restart the short, CSS-only highlight for consecutive purchases.
     void element.offsetWidth;
@@ -4145,8 +4257,8 @@ function bindResearch(act) {
         const receipt = $('tech-receipt-' + key);
         receipt.hidden = false;
         receipt.innerHTML = `<strong>✓ Research complete · rank ${oldRank} → ${rank}</strong><span>${powerMessage(key, gain)}</span><small>${gain > 0 ? exactPower(before) + ' → ' + exactPower(after) + ' power' : techEffect(key, oldRank) + ' → ' + techEffect(key, rank)}</small>`;
-        pulse($('tech-card-' + key));
-        pulse($('techPowerPanel'));
+        pulseResearchCard($('tech-card-' + key));
+        pulseResearchCard($('techPowerPanel'));
         say(researchCatalog[key].name + ' · rank ' + rank + ' · ' + powerMessage(key, gain) + '.');
     }));
 }
@@ -4215,6 +4327,7 @@ function render() {
     renderPresentation();
     renderProgression();
     renderResearch();
+    $('industryBoost').textContent = ['drone','refinery','trade'].map((k,i) => ['Mining','Refining','Trade'][i]+' +'+25*Math.floor(s[k]/5)+'%').join(' · ');
     $('level').textContent = 'LVL ' + level();
     $('rank').textContent = fmt(s.xp) + ' XP';
     $('mine').textContent = 'Mine +' + (3 + s.laser * 3) + ' ore';
@@ -4224,19 +4337,19 @@ function render() {
         $(id).textContent = '×' + s[k];
     for (let b of document.querySelectorAll('[data-buy]')) {
         const quote = purchaseQuote(b.dataset.buy, batchSize(b));
-        b.textContent = !quote.quantity ? 'None affordable' :
+        b.textContent = quote.unlock ? 'Unlocks at Sector ' + quote.unlock : !quote.quantity ? 'None affordable' :
             (quote.quantity > 1 ? 'Buy ×' + quote.quantity + ' · ' : '') + costText(quote.cost);
         b.disabled = !quote.affordable;
-        showShortfall(b, b.disabled && (quote.quantity ? quote.cost : costs(b.dataset.buy)));
+        showShortfall(b, !quote.unlock && b.disabled && (quote.quantity ? quote.cost : costs(b.dataset.buy)));
     }
     const rosterPower = power();
     $('power').textContent = fmt(rosterPower);
     const engineering = purchaseQuote('research', $('shipBatch').value).quantity;
     $('researchGain').textContent = engineering ? '+' + (powerAt(s.research + engineering) - rosterPower).toLocaleString('en-US') + ' fleet power' : 'No affordable levels';
     for (const type of ['fighter', 'frigate', 'dread']) {
-        const quantity = purchaseQuote(type, $('shipBatch').value).quantity;
+        const {quantity, unlock} = purchaseQuote(type, $('shipBatch').value);
         const after = powerAt(s.research, s.tech, { ...s, [type]: s[type] + quantity });
-        $(type + 'PowerGain').textContent = quantity ? '+' + (after - rosterPower).toLocaleString('en-US') + ' fleet power' : 'No affordable ships';
+        $(type + 'PowerGain').textContent = unlock ? 'Base cost · ' + costText(costs(type)) : quantity ? '+' + (after - rosterPower).toLocaleString('en-US') + ' fleet power' : 'No affordable ships';
     }
     const ships = 1 + s.fighter + s.frigate + s.dread;
     $('fleetSummary').textContent = fmt(ships) + (ships === 1 ? ' ship' : ' ships') + ' · ' + fmt(rosterPower) + ' power';
@@ -4289,7 +4402,7 @@ function render() {
                 ' challenge. An automatic defeat here will send the fleet to a lower sector.';
     }
     renderTactics();
-    const bossCue = (m.expedition && !m.result ? m.expedition.name : '') || bossMoveStatus(m, clock.last) || (!m.result && regionalTrait(m.i)) || '';
+    const bossCue = (m.expedition && !m.result ? m.expedition.name : '') || bossMoveStatus(m, clock.last, s.stance) || (!m.result && regionalTrait(m.i)) || '';
     $('bossCue').hidden = !bossCue;
     if (bossCue && $('bossCue').textContent !== bossCue) {
         $('bossCue').textContent = bossCue;
@@ -4349,6 +4462,7 @@ function renderStarterGoal(ships) {
 }
 function renderTactics() {
     let m = s.mission;
+    $('decoyCounter').hidden = m.i!==19 || !m.bossMove || !!m.result || clock.last>=m.bossMove.endsAt || s.stance==='heavy';
     const cue = bossCounter(m, clock.last, s.cooldowns);
     for (let [k, n] of [['boost', 'Overcharge'], ['brace', 'Shield pulse'], ['barrage', 'Barrage']]) {
         let sec = Math.ceil(Math.max(0, (s.cooldowns[k] || 0) - clock.last) / 1000);
@@ -4470,6 +4584,7 @@ function bindUI({ tick, save }) {
     };
     for (let k of ['boost', 'brace', 'barrage'])
         $(k).onclick = () => act(() => ability(k, clock.last));
+    $('decoyCounter').onclick = () => act(() => s.stance = 'heavy');
     $('stance').onchange = () => act(() => s.stance = $('stance').value);
     $('quickChallenge').onclick = () => $('launch').click();
     $('reset').onclick = () => {
@@ -5564,7 +5679,7 @@ function updateFormationMeter(bar, fraction) {
 }
 
 function renderTacticalBoard(m, wall) {
-    if (boardMission !== m) {
+    if (boardMission !== m || markers.size !== m.allies.length + m.enemies.length) {
         boardMission = m;
         tacticalSelected = null;
         markers.clear();
@@ -5766,6 +5881,16 @@ function frame(ms) {
         if(opacity < .015) continue;
         ctx.save();
         ctx.globalAlpha=opacity;
+        if (a.id.startsWith('E') && m.bossMove?.resolved && wall<m.bossMove.endsAt) {
+            if (m.i===14 && wall>=m.boostUntil) ctx.globalAlpha *= .16;
+            if (m.i===19 && s.stance!=='heavy' && !a.visualSlot) {
+                ctx.save();
+                ctx.globalAlpha *= .42;
+                ctx.translate(12,-10);
+                ship(ctx,a,t,true,'calm',region);
+                ctx.restore();
+            }
+        }
         ship(ctx, a, t, a.id[0] === 'E', a.visualSlot?secondaryQuality:quality, region);
         if(a.transit && (a.transit.phase==='departure' || a.transit.deploy<.7)) {ctx.restore();continue;}
         // One readable health display per formation; replicas share these stats.

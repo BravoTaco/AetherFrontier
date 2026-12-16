@@ -11,6 +11,7 @@ const positionsChart = [[10,24],[30,15],[50,23],[70,15],[90,26],[90,74],[70,85],
 const chartOffset = j => j===10 ? 2 : j===11 ? 7 : j;
 let chart, pick, branch, chartState, chartKey, zoom=1;
 function selectSystem(i,side=false) {
+    if (side && (pick!==i || !branch)) $('eliteRoute').checked = s.expeditionTarget===i ? !!s.eliteRoute : s.mission.expedition?.i===i && !!s.mission.expedition.elite;
     chart=Math.floor(i/10);
     pick=i;
     branch=side;
@@ -52,12 +53,13 @@ export function bindGalaxy(act,challenge) {
         viewport.scrollTop=drag.top+drag.y-e.clientY;
     };
     viewport.onpointerup=viewport.onpointercancel=()=>{drag=null;};
+    $('eliteRoute').onchange=renderGalaxy;
     $('plotCourse').onclick=()=>{
-        const i=pick, side=branch;
+        const i=pick, side=branch, elite=$('eliteRoute').checked;
         const unlocked=i<=s.highest;
         act(()=>{
-            if (side && s.expeditionTarget===i) s.expeditionTarget=null;
-            else if (side) queueExpedition(i);
+            if (side && s.expeditionTarget===i) { s.expeditionTarget=null; s.eliteRoute=false; }
+            else if (side) queueExpedition(i,elite);
             else if (!unlocked && i<=recommended()) challenge(i);
             else if (unlocked && !s.mission.challenge && !s.queued && s.expeditionTarget==null)
                 s.farmTarget=i===s.sector?null:i;
@@ -83,13 +85,19 @@ function drawChart(first) {
         button.style.left=x+'%';
         button.style.top=y+'%';
         button.className=side?'spur-node':(i+1)%5===0?'boss-node':'';
-        button.onclick=()=>selectSystem(i,side);
+        button.onclick=()=>{
+            selectSystem(i,side);
+            const bottom=$('plotCourse').getBoundingClientRect().bottom;
+            const edge=document.querySelector('.nav').getBoundingClientRect().top-8;
+            if (bottom>edge) window.scrollBy(0,bottom-edge);
+        };
         board.append(button);
     });
 }
 export function renderGalaxy() {
     if (chartState!==s) {
         chartState=s;
+        $('eliteRoute').checked=!!(s.eliteRoute || s.mission.expedition?.elite);
         chartKey=null;
         pick=s.mission.i;
         branch=!!s.mission.expedition;
@@ -97,7 +105,7 @@ export function renderGalaxy() {
         zoomChart(1);
     }
     const first=chart*10, next=recommended(), m=s.mission;
-    const key=[chart,pick,branch,m.i,m.challenge,!!m.expedition,s.highest,s.sector,s.queued,s.challengeTarget,s.farmTarget,s.expeditionTarget,next,power(),!!s.signal,s.signal?.accepted,s.expeditionReport,JSON.stringify(s.explored),JSON.stringify(s.workshop?.slots),JSON.stringify(s.workshop?.ranks)].join('|');
+    const key=[$('eliteRoute').checked,chart,pick,branch,m.i,m.challenge,!!m.expedition,s.highest,s.sector,s.queued,s.challengeTarget,s.farmTarget,s.expeditionTarget,next,power(),!!s.signal,s.signal?.accepted,s.expeditionReport,JSON.stringify(s.explored),JSON.stringify(s.workshop?.slots),JSON.stringify(s.workshop?.ranks)].join('|');
     if (key===chartKey) return;
     chartKey=key;
     if ($('sectorMap').dataset.chart!==String(chart)) {
@@ -105,7 +113,7 @@ export function renderGalaxy() {
         $('sectorMap').dataset.chart=chart;
         zoomChart(1);
     }
-    $('regionName').textContent=REGION_NAMES[regionForSector(first)];
+    $('regionName').textContent=(regionForSector(first)+1)+' · '+REGION_NAMES[regionForSector(first)];
     $('regionRange').textContent='Sectors '+(first+1)+'–'+(first+10);
     $('chartPrev').disabled=!chart;
     $('chartNext').disabled=chart>=Math.max(5,Math.floor((s.highest+1)/10));
@@ -127,15 +135,26 @@ export function renderGalaxy() {
             i===next?(s.signal?.accepted?'Mission':'Target'):(i+1)%5===0?'Boss':open?'Open':'Locked';
         button.classList.toggle('charted',open);
         button.classList.toggle('live',live);
+        button.classList.toggle('recommended',!side && i===next);
         button.classList.toggle('plotted',queued);
         button.setAttribute('aria-pressed',String(i===pick&&side===branch));
         button.setAttribute('aria-label',(side?'Signal near sector ':'Sector ')+(i+1)+' · '+tag);
         button.innerHTML=(side?(open?'✦':'?'):i+1)+'<small>'+tag+'</small>';
     });
-    const open=pick<=s.highest, event=branch?expeditionAt(pick):null;
+    const open=pick<=s.highest, event=branch?expeditionAt(pick,$('eliteRoute').checked):null;
     const hidden=branch&&!open;
+    $('eliteChoice').hidden=!branch||!open;
+    $('eliteRoute').disabled=s.expeditionTarget!=null||!!m.expedition;
+    if (event) $('elitePrize').textContent='Elite · +50% enemy power · '+(event.region%2?'Ion Ward':'Arc Battery');
     const loot=battleSpoils(pick,moduleStats(),event);
     const fmtN=formatCostValue;
+    const ratio=power()/loot.power;
+    const risk=ratio>=1.25?0:ratio>=1?1:ratio>=.8?2:3;
+    const rating=$('routeRisk');
+    rating.hidden=hidden;
+    rating.dataset.risk=risk;
+    rating.textContent=['Favorable','Contested','Dangerous','Overwhelming'][risk]+' · Fleet '+Math.round(ratio*100)+'% of enemy power';
+    $('mapWindow').classList.toggle('surveying',branch);
     $('systemName').textContent=hidden?'Unknown signal':(event?.name || foe(pick).name)+' · S'+(pick+1);
     $('systemIntel').textContent=hidden?'Unlock Sector '+(pick+1)+' to identify this route.':event?
         event.hazard+' '+event.multiplier+'× '+event.resource+'. '+(s.explored?.[pick]?'Cleared '+s.explored[pick]+' times.':'First win +'+event.bonus+' alloy.')+' Return to farm after one battle.':
@@ -146,9 +165,9 @@ export function renderGalaxy() {
     const action=$('plotCourse');
     action.disabled=!cancel && (busy || (branch?(hidden || !!m.expedition || s.farmTarget!=null):
         open?(pick===(s.farmTarget??s.sector)):pick>next||s.farmTarget!=null));
-    action.textContent=cancel?'Cancel expedition':hidden?'Uncharted':branch?'Queue expedition':!open?(pick<=next?'Challenge sector '+(pick+1):'Locked'):pick===s.sector?(s.farmTarget!=null?'Cancel farm switch':'Current farm'):'Farm sector '+(pick+1);
+    action.textContent=cancel?'Cancel expedition':hidden?'Uncharted':branch?(event.elite?'Queue elite':'Queue expedition'):!open?(pick<=next?'Challenge sector '+(pick+1):'Locked'):pick===s.sector?(s.farmTarget!=null?'Cancel farm switch':'Current farm'):'Farm sector '+(pick+1);
     $('courseStatus').textContent = destination!=null ?
-        'Queued · '+(s.expeditionTarget!=null ? expeditionAt(destination).name : (s.queued?'Challenge':'Farm')+' S'+(destination+1)) :
+        'Queued · '+(s.expeditionTarget!=null ? expeditionAt(destination,s.eliteRoute).name : (s.queued?'Challenge':'Farm')+' S'+(destination+1)) :
         m.expedition?'Exploring '+m.expedition.name:s.expeditionReport||'';
     $('chartAlert').textContent = s.signal ? (s.signal.accepted?'Mission on next challenge':'Incoming signal · Open Combat') : '';
     $('chartAlert').hidden = !s.signal;

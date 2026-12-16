@@ -38,23 +38,23 @@ test('only successful encounter objectives advance first responder',()=>{
     assert.equal(s.contractWins,2);
     assert.equal(claimGoal('aid'),10);
 });
-test('crafting requires alloy, fusion caps at rank three and recycling preserves installed gear',()=>{
+test('crafting requires alloy, fusion caps at rank five and recycling preserves installed gear',()=>{
     resetState();
     const w=workshop();
     const run=action=>modifyModule('lance',action);
     assert.equal(run('craft'),false);
-    w.alloy=40;
+    w.alloy=320;
     assert.ok(run('craft') && run('equip'));
     assert.equal(run('fuse'),false);
     assert.equal(run('recycle'),false);
-    for(let i=0;i<2;i++)assert.ok(run('craft') && run('fuse'));
+    for(let i=0;i<4;i++)assert.ok(run('craft') && run('fuse'));
     assert.equal(run('craft'),false);
     receiveModule('lance');
     assert.equal(run('fuse'),false);
     assert.ok(run('recycle'));
     assert.equal(w.alloy,14);
     assert.equal(w.slots[0],'lance');
-    assert.equal(w.ranks.lance,3);
+    assert.equal(w.ranks.lance,5);
     assert.equal(w.spares.lance,0);
 });
 test('equipment changes update power preview immediately and deploy on next battle',()=>{

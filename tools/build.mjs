@@ -7,6 +7,7 @@ import { Script } from 'node:vm';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const visited = new Set();
 const chunks = [];
+const functionOwners = new Map();
 function visit(file) {
     if (visited.has(file)) return;
     visited.add(file);
@@ -17,6 +18,12 @@ function visit(file) {
     // Embed sprite files for the self-contained distribution.
     code = code.replace(/"(assets\/(?:ships|environments|effects)\/[a-z0-9-]+\.webp)"/g, (_, asset) =>
         JSON.stringify('data:image/webp;base64,' + readFileSync(resolve(root, asset)).toString('base64')));
+    // The portable script shares a scope. Duplicate declarations silently override earlier functions.
+    for (const [, name] of code.matchAll(/^(?:async )?function\s+(\w+)\s*\(/gm)) {
+        if (functionOwners.has(name))
+            throw new Error('Duplicate portable function ' + name + ' in ' + functionOwners.get(name) + ' and ' + file);
+        functionOwners.set(name, file);
+    }
     chunks.push(`// ===== ${relative(root, file).split(sep).join('/')} =====\n${code}`);
 }
 visit(resolve(root, 'src/main.js'));

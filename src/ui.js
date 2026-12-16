@@ -27,6 +27,7 @@ export function render() {
     renderPresentation();
     renderProgression();
     renderResearch();
+    $('industryBoost').textContent = ['drone','refinery','trade'].map((k,i) => ['Mining','Refining','Trade'][i]+' +'+25*Math.floor(s[k]/5)+'%').join(' · ');
     $('level').textContent = 'LVL ' + level();
     $('rank').textContent = fmt(s.xp) + ' XP';
     $('mine').textContent = 'Mine +' + (3 + s.laser * 3) + ' ore';
@@ -36,19 +37,19 @@ export function render() {
         $(id).textContent = '×' + s[k];
     for (let b of document.querySelectorAll('[data-buy]')) {
         const quote = purchaseQuote(b.dataset.buy, batchSize(b));
-        b.textContent = !quote.quantity ? 'None affordable' :
+        b.textContent = quote.unlock ? 'Unlocks at Sector ' + quote.unlock : !quote.quantity ? 'None affordable' :
             (quote.quantity > 1 ? 'Buy ×' + quote.quantity + ' · ' : '') + costText(quote.cost);
         b.disabled = !quote.affordable;
-        showShortfall(b, b.disabled && (quote.quantity ? quote.cost : costs(b.dataset.buy)));
+        showShortfall(b, !quote.unlock && b.disabled && (quote.quantity ? quote.cost : costs(b.dataset.buy)));
     }
     const rosterPower = power();
     $('power').textContent = fmt(rosterPower);
     const engineering = purchaseQuote('research', $('shipBatch').value).quantity;
     $('researchGain').textContent = engineering ? '+' + (powerAt(s.research + engineering) - rosterPower).toLocaleString('en-US') + ' fleet power' : 'No affordable levels';
     for (const type of ['fighter', 'frigate', 'dread']) {
-        const quantity = purchaseQuote(type, $('shipBatch').value).quantity;
+        const {quantity, unlock} = purchaseQuote(type, $('shipBatch').value);
         const after = powerAt(s.research, s.tech, { ...s, [type]: s[type] + quantity });
-        $(type + 'PowerGain').textContent = quantity ? '+' + (after - rosterPower).toLocaleString('en-US') + ' fleet power' : 'No affordable ships';
+        $(type + 'PowerGain').textContent = unlock ? 'Base cost · ' + costText(costs(type)) : quantity ? '+' + (after - rosterPower).toLocaleString('en-US') + ' fleet power' : 'No affordable ships';
     }
     const ships = 1 + s.fighter + s.frigate + s.dread;
     $('fleetSummary').textContent = fmt(ships) + (ships === 1 ? ' ship' : ' ships') + ' · ' + fmt(rosterPower) + ' power';
@@ -101,7 +102,7 @@ export function render() {
                 ' challenge. An automatic defeat here will send the fleet to a lower sector.';
     }
     renderTactics();
-    const bossCue = (m.expedition && !m.result ? m.expedition.name : '') || bossMoveStatus(m, clock.last) || (!m.result && regionalTrait(m.i)) || '';
+    const bossCue = (m.expedition && !m.result ? m.expedition.name : '') || bossMoveStatus(m, clock.last, s.stance) || (!m.result && regionalTrait(m.i)) || '';
     $('bossCue').hidden = !bossCue;
     if (bossCue && $('bossCue').textContent !== bossCue) {
         $('bossCue').textContent = bossCue;
@@ -161,6 +162,7 @@ function renderStarterGoal(ships) {
 }
 function renderTactics() {
     let m = s.mission;
+    $('decoyCounter').hidden = m.i!==19 || !m.bossMove || !!m.result || clock.last>=m.bossMove.endsAt || s.stance==='heavy';
     const cue = bossCounter(m, clock.last, s.cooldowns);
     for (let [k, n] of [['boost', 'Overcharge'], ['brace', 'Shield pulse'], ['barrage', 'Barrage']]) {
         let sec = Math.ceil(Math.max(0, (s.cooldowns[k] || 0) - clock.last) / 1000);
@@ -282,6 +284,7 @@ export function bindUI({ tick, save }) {
     };
     for (let k of ['boost', 'brace', 'barrage'])
         $(k).onclick = () => act(() => ability(k, clock.last));
+    $('decoyCounter').onclick = () => act(() => s.stance = 'heavy');
     $('stance').onchange = () => act(() => s.stance = $('stance').value);
     $('quickChallenge').onclick = () => $('launch').click();
     $('reset').onclick = () => {

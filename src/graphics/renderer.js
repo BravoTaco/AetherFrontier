@@ -164,6 +164,16 @@ function frame(ms) {
         if(opacity < .015) continue;
         ctx.save();
         ctx.globalAlpha=opacity;
+        if (a.id.startsWith('E') && m.bossMove?.resolved && wall<m.bossMove.endsAt) {
+            if (m.i===14 && wall>=m.boostUntil) ctx.globalAlpha *= .16;
+            if (m.i===19 && s.stance!=='heavy' && !a.visualSlot) {
+                ctx.save();
+                ctx.globalAlpha *= .42;
+                ctx.translate(12,-10);
+                ship(ctx,a,t,true,'calm',region);
+                ctx.restore();
+            }
+        }
         ship(ctx, a, t, a.id[0] === 'E', a.visualSlot?secondaryQuality:quality, region);
         if(a.transit && (a.transit.phase==='departure' || a.transit.deploy<.7)) {ctx.restore();continue;}
         // One readable health display per formation; replicas share these stats.

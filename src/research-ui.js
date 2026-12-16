@@ -23,7 +23,7 @@ function powerMessage(key, gain) {
     if (['fighter', 'frigate', 'dread'].includes(key) && !s[key]) return 'Applies when you build this ship class';
     return 'Stat bonus · no whole-point power change at this rank';
 }
-function pulse(element) {
+function pulseResearchCard(element) {
     element.classList.remove('tech-purchased');
     // Restart the short, CSS-only highlight for consecutive purchases.
     void element.offsetWidth;
@@ -45,8 +45,8 @@ export function bindResearch(act) {
         const receipt = $('tech-receipt-' + key);
         receipt.hidden = false;
         receipt.innerHTML = `<strong>✓ Research complete · rank ${oldRank} → ${rank}</strong><span>${powerMessage(key, gain)}</span><small>${gain > 0 ? exactPower(before) + ' → ' + exactPower(after) + ' power' : techEffect(key, oldRank) + ' → ' + techEffect(key, rank)}</small>`;
-        pulse($('tech-card-' + key));
-        pulse($('techPowerPanel'));
+        pulseResearchCard($('tech-card-' + key));
+        pulseResearchCard($('techPowerPanel'));
         say(researchCatalog[key].name + ' · rank ' + rank + ' · ' + powerMessage(key, gain) + '.');
     }));
 }

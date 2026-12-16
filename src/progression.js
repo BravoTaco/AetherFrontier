@@ -16,7 +16,13 @@ export const modules = {
     lattice: ['Alloy Lattice',1,'Pioneer','durability',3],
     relay: ['Strike Relay',2,'Vanguard','credits',15],
     pump: ['Flux Pump',2,'Bastion','aether',15],
-    rig: ['Salvage Rig',2,'Pioneer','ore',15]
+    rig: ['Salvage Rig',2,'Pioneer','ore',15],
+    burst: ['Arc Battery',0,'Vanguard','damage',3],
+    ward: ['Ion Ward',1,'Bastion','shield',8]
+};
+export const relicTraits = {
+    burst: 'Elite routes in regions 1, 3, 5 · Arc to a second enemy every 4s',
+    ward: 'Elite routes in regions 2, 4, 6 · Restore 12% shields every 5s'
 };
 export const statLabels = { damage:'damage', fighter:'fighter damage', heavy:'frigate and dread damage',
     hull:'hull', shield:'shields', durability:'hull and shields', credits:'credits', aether:'aether', ore:'ore', loot:'all resources' };
@@ -33,6 +39,7 @@ export function moduleStats() {
         if (!id) continue;
         const [,,set,stat,value] = modules[id];
         stats[stat] += value * w.ranks[id];
+        if (relicTraits[id]) stats[id] = true;
         sets.push(set);
     }
     if (sets.length === 3 && new Set(sets).size === 1) {
@@ -59,15 +66,20 @@ export function receiveModule(id) {
     if (!w.ranks[id]) w.ranks[id] = 1;
     else w.spares[id] = (w.spares[id] || 0) + 1;
 }
+export const maxModuleRank = 5;
+export function craftPrice(id) {
+    const w = workshop();
+    return 10 * 2 ** ((w.ranks[id] || 0) + (w.spares[id] || 0));
+}
 export function modifyModule(id, action) {
     if (!Object.hasOwn(modules,id)) return false;
     const w = workshop(), slot = modules[id][1], rank = w.ranks[id] || 0;
     if (action === 'equip' && rank) w.slots[slot] = w.slots[slot] === id ? null : id;
-    else if (action === 'craft' && w.alloy >= 10 && rank < 3 && (w.spares[id] || 0) < 3-rank) {
-        w.alloy -= 10;
+    else if (action === 'craft' && (!relicTraits[id] || rank) && rank + (w.spares[id] || 0) < maxModuleRank && w.alloy >= craftPrice(id)) {
+        w.alloy -= craftPrice(id);
         receiveModule(id);
         w.crafted++;
-    } else if (action === 'fuse' && rank && rank < 3 && w.spares[id]) {
+    } else if (action === 'fuse' && rank && rank < maxModuleRank && w.spares[id]) {
         w.spares[id]--;
         w.ranks[id]++;
     } else if (action === 'recycle' && w.spares[id]) {
@@ -93,7 +105,7 @@ export function recordBattle(m) {
     // Stable drops for saved and replayed battles.
     const roll = Math.imul(m.start ^ (m.start >>> 16) ^ s.kills, 0x85ebca6b) >>> 0;
     if (s.kills === 1 || m.boss || roll % 10 === 0) {
-        const keys = Object.keys(modules);
+        const keys = Object.keys(modules).filter(id=>!relicTraits[id]);
         const id = keys[(roll >>> 8) % keys.length];
         w.latest = { id, spare:!!w.ranks[id], sector:m.i+1 };
         receiveModule(id);
@@ -103,8 +115,8 @@ export function recordBattle(m) {
 // Repeatable orders use cumulative totals so offline progress is retained.
 export const orders = {
     patrol:['Patrol duty','Win battles',5,4,()=>s.kills],
-    rescue:['Safe passage','Win with all formations alive',4,5,()=>s.records?.intact],
-    push:['Pathfinder','Win sector challenges',2,8,()=>s.records?.clears],
+    rescue:['Safe passage','Win with all formations alive',4,3,()=>s.records?.intact],
+    push:['Pathfinder','Win sector challenges',2,5,()=>s.records?.clears],
     aid:['First responder','Complete encounter objectives',2,10,()=>s.contractWins]
 };
 export const medals = {

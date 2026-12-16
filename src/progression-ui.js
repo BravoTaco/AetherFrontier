@@ -2,7 +2,7 @@ import { s } from './state.js?v=9.6.1';
 import { $, formatCostValue } from './dom.js?v=9.6.1-compact-prices';
 import { sound } from './audio.js';
 import { cores } from './loadout.js';
-import { workshop, orders, medals, modules, equipmentSets, equipmentSlots, statLabels, moduleStats, modifyModule, claimGoal, goalStatus } from './progression.js';
+import { relicTraits, maxModuleRank, craftPrice, workshop, orders, medals, modules, equipmentSets, equipmentSlots, statLabels, moduleStats, modifyModule, claimGoal, goalStatus } from './progression.js';
 
 let selectedSlot = 0, previousReady = new Set(), previousState;
 const goalsList = {...orders,...medals};
@@ -50,9 +50,10 @@ export function bindProgression(act) {
             const button = document.createElement('button');
             button.dataset.action = action;
             button.onclick = () => act(() => {
+                const price = craftPrice(id);
                 if (!modifyModule(id,action)) return;
                 const equipped = workshop().slots.includes(id);
-                const result = {equip:equipped?'Equipped next battle':'Removed next battle',craft:'Crafted · −10 alloy',fuse:'Fused · Rank '+workshop().ranks[id],recycle:'Recycled · +4 alloy'};
+                const result = {equip:equipped?'Equipped next battle':'Removed next battle',craft:'Crafted · −'+price+' alloy',fuse:'Fused · Rank '+workshop().ranks[id],recycle:'Recycled · +4 alloy'};
                 $('forgeMessage').textContent = name+' · '+result[action];
                 sound('buy');
             });
@@ -80,14 +81,16 @@ function renderForge(w) {
         const equipped = w.slots[slot]===id;
         row.classList.toggle('installed',equipped);
         row.querySelector('b').textContent = name+(equipped?' · Equipped':'');
-        row.querySelector('div').textContent = (rank?'R'+rank+'/3':'Blueprint')+' · +'+amount*(rank||1)+'% '+statLabels[stat]+(rank && rank<3?' → '+amount*(rank+1)+'%':'')+' · '+spare+' spare';
+        row.querySelector('div').textContent = (rank?'R'+rank+'/'+maxModuleRank:'Blueprint')+' · +'+amount*(rank||1)+'% '+statLabels[stat]+(rank && rank<maxModuleRank?' → '+amount*(rank+1)+'%':'')+' · '+spare+' spare';
         const [equip,craft,fuse,recycle] = row.querySelectorAll('button');
         equip.hidden = !rank;
         equip.textContent = equipped?'Remove':'Equip';
-        craft.hidden = rank+spare>=3;
-        craft.disabled = w.alloy<10;
-        craft.textContent = (rank?'Craft spare':'Craft')+' · 10'+(craft.disabled?' (need '+(10-w.alloy)+')':'');
-        fuse.hidden = !rank || rank===3;
+        craft.hidden = rank+spare>=maxModuleRank || (!!relicTraits[id] && !rank);
+        if (relicTraits[id]) row.querySelector('div').textContent += ' · '+relicTraits[id];
+        const price = craftPrice(id);
+        craft.disabled = w.alloy<price;
+        craft.textContent = (rank?'Craft spare':'Craft')+' · '+price+(craft.disabled?' (need '+(price-w.alloy)+')':'');
+        fuse.hidden = !rank || rank===maxModuleRank;
         fuse.disabled = !spare;
         fuse.textContent = 'Fuse · 1 spare';
         recycle.hidden = !spare;

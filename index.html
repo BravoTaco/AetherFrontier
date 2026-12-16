@@ -168,6 +168,7 @@
        </div>
        </div>
        <div class="ability-grid" id="battleCommands" role="group" aria-label="Command abilities">
+        <button id="decoyCounter" hidden="">Bypass decoys · Target heavy</button>
         <small id="objectiveProgress" hidden=""></small>
         <span id="buildCue" hidden="" role="status"></span>
         <button id="boost">Overcharge</button>
@@ -175,6 +176,21 @@
         <button id="barrage">Barrage</button>
        </div>
       </div>
+     <div class="challenge-card">
+      <div class="starter-goal" id="starterGoal" hidden="">
+       <strong>Build your first interceptor</strong>
+       <small id="starterProgress"></small>
+       <button class="primary" id="starterAction">Open Shipyard</button>
+      </div>
+      <button class="primary" id="quickChallenge">
+       Challenge recommended sector
+      </button>
+      <button hidden="" id="quickNext">
+       Challenge next sector
+      </button>
+      <small id="skipInfo">
+      </small>
+     </div>
       <div class="battle-foot">
        <small id="environmentName">
        </small>
@@ -198,6 +214,7 @@
       <div class="drop-actions"><small id="collection"></small><button id="equipDrop">Quick equip</button></div>
      </section>
      <button id="openBuild"><b id="activeBuild"></b><small id="latestCore"></small></button>
+     <details class="roster-info"><summary>Fleet and deployment</summary>
      <div class="combat-summary">
       <div>
        <small>
@@ -216,6 +233,7 @@
        </strong>
       </div>
      </div>
+     </details>
      <section id="signalCard" hidden="">
       <div class="eyebrow" id="signalLabel"></div>
       <h3 id="signalName"></h3>
@@ -225,24 +243,6 @@
       <div id="signalChoices"><button id="takeSignal"></button><button id="bankSignal"></button></div>
      </section>
      <small id="signalReceipt" role="status" hidden=""></small>
-     <div class="challenge-card">
-      <div class="starter-goal" id="starterGoal" hidden="">
-       <strong>Build your first interceptor</strong>
-       <small id="starterProgress"></small>
-       <button class="primary" id="starterAction">Open Shipyard</button>
-      </div>
-      <div class="eyebrow">
-       PUSH THE FRONTIER
-      </div>
-      <button class="primary" id="quickChallenge">
-       Challenge recommended sector
-      </button>
-      <button hidden="" id="quickNext">
-       Challenge next sector
-      </button>
-      <small id="skipInfo">
-      </small>
-     </div>
      <div class="command-card">
       <div class="row">
        <label class="eyebrow" for="stance">TARGET PRIORITY</label>
@@ -389,6 +389,7 @@
       Industrial upgrades
      </h3>
      <label class="batch-control">Purchase quantity <select id="industryBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
+     <p class="note">Every five drones, refineries or beacons add 25% to that production line without extra inputs.</p><strong id="industryBoost"></strong>
      <div class="upgrade-list">
       <article class="upgrade">
        <div class="upgrade-symbol">
@@ -483,7 +484,7 @@
      </div>
      <details class="progress-panel" id="forge">
       <summary>Workshop <b id="alloyCount"></b></summary>
-      <p>Wins grant 1 alloy, or 3 for bosses. Bosses always drop a module. Other wins have a 10% chance. Craft a module for 10 alloy, fuse a spare for one rank, or recycle a spare for 4 alloy.</p>
+      <p>Wins grant 1 alloy, or 3 for bosses. Bosses always drop a module. Other wins have a 10% chance. Craft successive copies for 10, 20, 40, 80 and 160 alloy. Fuse one spare per rank up to rank 5, or recycle a spare for 4 alloy.</p>
       <p id="forgeDrop"></p>
       <div id="rack"></div>
       <p id="gearStatus"></p>
@@ -616,22 +617,10 @@
        <h2>
         Galaxy map
        </h2>
+       <small>Highest sector <b id="highestSector"></b></small>
       </div>
      </div>
-     <details class="progress-panel" id="goals">
-      <summary>Missions &amp; achievements <b id="claimCount"></b></summary>
-      <p>Repeatable missions bank completed rounds. Claim their alloy here and spend it in the Shipyard workshop.</p>
-      <h3>Missions</h3><div id="orders"></div>
-      <h3 id="medalTitle">Achievements</h3><div id="medals"></div>
-      <p id="claimMessage" role="status"></p>
-     </details>
      <div class="card">
-      <div class="eyebrow">
-       HIGHEST SECTOR UNLOCKED
-      </div>
-      <div class="sector-number" id="highestSector">
-       01
-      </div>
       <div class="chart-controls">
        <button id="chartPrev" aria-label="Previous region">‹</button>
        <div><b id="regionName"></b><small id="regionRange"></small></div>
@@ -640,17 +629,19 @@
       <div id="mapWindow" tabindex="0" aria-label="Galaxy chart, scroll to pan when zoomed">
        <div id="sectorMap"></div>
       </div>
+      <div class="star-details">
+       <label id="eliteChoice" hidden=""><input type="checkbox" id="eliteRoute"><span id="elitePrize"></span></label>
+       <b id="routeRisk"></b>
+       <strong id="systemName"></strong><small id="systemIntel"></small><small id="systemRewards"></small>
+       <button class="primary" id="plotCourse"></button>
+       <small id="courseStatus" role="status"></small>
+      </div>
       <div class="chart-controls">
        <button id="locateFleet">Locate fleet</button>
        <button id="zoomOut" aria-label="Zoom out">−</button>
        <button id="zoomIn" aria-label="Zoom in">+</button>
       </div>
       <button hidden="" id="chartAlert"></button>
-      <div class="star-details">
-       <strong id="systemName"></strong><small id="systemIntel"></small><small id="systemRewards"></small>
-       <button class="primary" id="plotCourse"></button>
-       <small id="courseStatus" role="status"></small>
-      </div>
       <div class="farm-picker">
        <label for="farmSector">Farm unlocked sector</label>
        <select id="farmSector"></select>
@@ -658,6 +649,13 @@
       </div>
       <small id="farmHistory" class="note"></small>
      </div>
+     <details class="progress-panel" id="goals">
+      <summary>Missions &amp; achievements <b id="claimCount"></b></summary>
+      <p>Repeatable missions bank completed rounds. Claim their alloy here and spend it in the Shipyard workshop.</p>
+      <h3>Missions</h3><div id="orders"></div>
+      <h3 id="medalTitle">Achievements</h3><div id="medals"></div>
+      <p id="claimMessage" role="status"></p>
+     </details>
      <div class="card">
       <div class="eyebrow">
        CURRENT ENGAGEMENT
