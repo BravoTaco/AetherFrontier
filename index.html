@@ -7,7 +7,7 @@
   <title>
    Aether Frontier | Command
   </title>
-  <link href="styles/game.css?v=9.6.1-signals" rel="stylesheet"/>
+  <link href="styles/game.css?v=9.6.1-cinema" rel="stylesheet"/>
  </head>
  <body>
   <main class="game-shell">
@@ -92,10 +92,9 @@
         Sector 1
        </h2>
       </div>
-      <div class="live-tag">
-       <i>
-       </i>
-       AUTO
+      <div class="rate-panel">
+       <small id="rateNote"></small>
+       <div id="rates" role="group" aria-label="Simulation speed"><button value="1">1×</button><button value="2">2×</button><button value="4">4×</button></div>
       </div>
      </div>
      <div class="battle-card">
@@ -187,6 +186,12 @@
      <div class="inspect" hidden="" id="shipInspect">
      </div>
      <p class="farm-risk" hidden="" id="combatFarmRisk"></p>
+     <section id="dropCard" hidden="" aria-label="Latest reactor core">
+      <div class="relic" aria-hidden="true">✦</div>
+      <div><span id="dropTier"></span><b id="dropTitle"></b><div id="dropEffect"></div>
+       <small id="dropCompare"></small></div>
+      <div class="drop-actions"><small id="collection"></small><button id="equipDrop">Quick equip</button></div>
+     </section>
      <button id="openBuild"><b id="activeBuild"></b><small id="latestCore"></small></button>
      <div class="combat-summary">
       <div>
@@ -654,6 +659,12 @@
        </h2>
       </div>
      </div>
+     <section class="card" id="playbackSettings">
+      <h3>Sound &amp; speed</h3>
+      <div><label for="fxVolume">Effects</label><input id="fxVolume" type="range" min="0" max="100" step="1"><button id="muteFx">Mute</button></div>
+      <label><input id="bossRate" type="checkbox"> Play boss challenges at 1×</label>
+      <small>Speed changes combat, cooldowns and production. Background and offline progress run at 1×.</small>
+     </section>
      <div class="card">
       <h3>
        Battlefield display
@@ -785,7 +796,7 @@
     </button>
    </nav>
   </main>
-  <script src="src/main.js?v=9.6.1-signals" type="module">
+  <script src="src/main.js?v=9.6.1-cinema" type="module">
   </script>
  </body>
 </html>

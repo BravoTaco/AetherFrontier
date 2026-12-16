@@ -1096,7 +1096,7 @@ button.shortfall:disabled {
 .tier-Rare { --tier:#79c6ff; }
 .tier-Epic { --tier:#d5a6ff; }
 .tier-Legendary { --tier:#ffce6e; }
-#latestCore[class*="tier-"] { color:var(--tier); }
+.relic i { position:absolute; top:50%; left:50%; width:4px; height:4px; background:currentColor; border-radius:50%; pointer-events:none; }
 #battleCommands { position:relative; }
 #buildCue {
   position:absolute;
@@ -1142,4 +1142,30 @@ button.shortfall:disabled {
   font-size:11px;
   text-align:center;
   font-variant-numeric:tabular-nums;
+}
+.rate-panel { text-align:right; }
+#rateNote { font-size:11px; color:var(--cyan); }
+#rates { display:flex; gap:3px; margin-top:3px; }
+#rates button { padding:4px; min-width:36px; min-height:34px; }
+#rates [aria-pressed=true] { background:#164143; border-color:var(--cyan); color:var(--cyan); }
+#playbackSettings div,.drop-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+#fxVolume { flex:1; min-width:0; accent-color:var(--cyan); }
+#playbackSettings label { font-size:13px; }
+#playbackSettings small { display:block; margin-top:8px; }
+#dropCard:not([hidden]) {
+  display:grid; grid-template-columns:48px 1fr; align-items:center; gap:10px;
+  margin:10px 0; padding:12px; background:radial-gradient(ellipse at top left,color-mix(in srgb,var(--tier) 15%,#0d1825),#0d1825 85%);
+  border:1px solid var(--tier); border-radius:12px; font-size:12px; line-height:1.5;
+}
+#dropCard b { display:block; font-size:15px; }
+#dropTier { font-size:10px; text-transform:uppercase; letter-spacing:1px; color:var(--tier); }
+.drop-actions { grid-column:1/-1; }
+#dropCard small { color:#b3c7d9; }
+#equipDrop { color:var(--tier); border-color:currentColor; }
+.relic { position:relative; text-align:center; font-size:31px; color:var(--tier); text-shadow:0 0 14px currentColor; }
+.relic:before,.relic:after { content:''; position:absolute; inset:6px; border:1px solid currentColor; transform:rotate(45deg); }
+.relic:after { inset:3px; border-radius:50%; opacity:.5; }
+@media (prefers-reduced-motion:no-preference) {
+  .relic:after { animation:relic-ring 2.2s ease-out infinite; }
+  @keyframes relic-ring { to { transform:scale(1.35); opacity:0; } }
 }

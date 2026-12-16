@@ -33,10 +33,7 @@ export function renderLoadout() {
     $('activeBuild').textContent = m.pulse && clock.last - m.pulse.at < 1500 ? m.pulse.text :
         'Loadout · ' + buildName(active) + (pending ? ' · Change queued' : '');
     const drop = s.discovery;
-    $('latestCore').textContent = drop ? 'S' + drop.sector + ' loot · ' + cores[drop.key][1] + ' ' +
-        cores[drop.key][0] + ' · Rank ' + drop.rank + (drop.key === s.core ? ' · Equipped' : ' · Inspect ›') :
-        'Win a battle to recover your first core ›';
-    $('latestCore').className = drop ? 'tier-' + cores[drop.key][1] : '';
+    $('latestCore').textContent = drop ? 'Manage cores and specialization ›' : 'Win a battle to recover your first core ›';
     const cue = $('buildCue');
     const recent = drop && clock.last >= drop.at && clock.last - drop.at < 2800;
     const message = recent ? (drop.rank === 1 ? 'Recovered ' : 'Upgraded ') + cores[drop.key][0] + ' · Rank ' + drop.rank :

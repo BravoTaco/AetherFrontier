@@ -1,5 +1,7 @@
+import { bindPresentation, renderPresentation } from './presentation.js';
+import { sound } from './audio.js';
 import { bindSignals, renderSignals } from './signals-ui.js';
-import { bindLoadout, renderLoadout } from './loadout-ui.js';
+import { bindLoadout, renderLoadout } from './loadout-ui.js?v=9.6.1-cinema';
 import { visualFleetCount } from './graphics/visual-fleet.js?v=9.6.1';
 // Main management interface and player input.
 import { s, clock, resetState } from './state.js?v=9.6.1';
@@ -10,7 +12,7 @@ import { costs, can, pay, purchaseQuote } from './economy.js?v=9.6.1';
 import { costText, renderEconomy, showShortfall } from './economy-ui.js?v=9.6.1-cues';
 import { startBattle } from './combat.js?v=9.6.1-signals';
 import { ability } from './abilities.js?v=9.6.1-signals';
-import { bindResearch, renderResearch } from './research-ui.js?v=9.6.1-cues';
+import { bindResearch, renderResearch } from './research-ui.js?v=9.6.1-cinema';
 import { bossMoveStatus, bossCounter, regionalTrait } from './boss.js?v=9.6.1-signals';
 let renderedMission = null;
 const batchSize = button => $(button.closest('#industry') ? 'industryBatch' : 'shipBatch').value;
@@ -19,6 +21,7 @@ export function render() {
         $(k).textContent = fmt(s[k]);
     renderEconomy();
     renderLoadout();
+    renderPresentation();
     renderResearch();
     $('level').textContent = 'LVL ' + level();
     $('rank').textContent = fmt(s.xp) + ' XP';
@@ -211,12 +214,14 @@ export function bindUI({ tick, save }) {
         render();
         save();
     }
+    bindPresentation(act);
     bindLoadout(act);
     bindSignals(act);
     function buy(k, selection = 1) {
         const quote = purchaseQuote(k, selection);
         if (quote.affordable) {
             pay(quote.cost);
+            sound('buy');
             s[k] += quote.quantity;
             s.xp += 5 * quote.quantity;
             if (k === 'research') {
@@ -296,7 +301,7 @@ export function bindUI({ tick, save }) {
             return;
         }
         resetState();
-        clock.last = Date.now();
+        clock.wall = clock.last = Date.now();
         startBattle(clock.last);
         resetting = false;
         $('reset').textContent = 'Reset game';

@@ -1,3 +1,4 @@
+import { sound } from './audio.js';
 import { showShortfall } from './economy-ui.js?v=9.6.1-cues';
 // Research screen: live previews use the same calculation as combat recommendations.
 import { s } from './state.js?v=9.6.1';
@@ -36,6 +37,7 @@ export function bindResearch(act) {
         const key = button.dataset.tech;
         const before = power(), oldRank = techRank(key);
         if (!buyTech(key, $('techBatch').value)) return;
+        sound('buy');
         if (lastPurchase) $('tech-receipt-' + lastPurchase.key).hidden = true;
         const after = power(), rank = techRank(key), gain = after - before;
         lastPurchase = { key, before, after, gain, rank };

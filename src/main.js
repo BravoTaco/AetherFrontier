@@ -1,17 +1,22 @@
 // Application entry point. Initialize saved state before starting the UI and clock.
 import { s, clock, loadGame, persistGame } from './state.js?v=9.6.1';
 import { $, say } from './dom.js?v=9.6.1';
-import { catchup } from './simulation.js?v=9.6.1-signals';
-import { render, bindUI } from './ui.js?v=9.6.1-signals';
-import { startRenderer } from './graphics/renderer.js?v=9.6.1-signals';
+import { advanceLive, restoreTimeline } from './timeline.js';
+import { playBattleSounds } from './audio.js';
+import { render, bindUI } from './ui.js?v=9.6.1-cinema';
+import { startRenderer } from './graphics/renderer.js?v=9.6.1-cinema';
 function save() {
+    s.wallSaved = clock.wall;
     const ok = persistGame(clock.last);
     $('saveStatus').textContent = ok ? 'Progress saved on this device' : 'Storage unavailable · session only';
 }
 function tick() {
     let now = Date.now();
-    catchup(clock.last, now);
-    clock.last = now;
+    const since = clock.last, discovery = s.discovery;
+    advanceLive(Math.max(0, now - clock.wall), clock.visible);
+    if (clock.visible) playBattleSounds(s.mission, since, discovery);
+    clock.wall = now;
+    clock.visible = !document.hidden;
     render();
     if (now - clock.saved > 3000) {
         save();
@@ -20,11 +25,10 @@ function tick() {
 }
 loadGame();
 const now = Date.now();
-const away = Math.min(28800, Math.max(0, (now - s.last) / 1000));
-catchup(s.last, now);
+const away = restoreTimeline(now);
 if (away > 30)
     say('Welcome back! ' + Math.floor(away / 60) + 'm of automatic combat and production collected.');
-clock.last = now;
+
 clock.saved = now;
 bindUI({ tick, save });
 render();

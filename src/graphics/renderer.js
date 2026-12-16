@@ -1,3 +1,4 @@
+import { displayTime } from '../timeline.js';
 // Canvas rendering, camera, visual quality and ship inspection.
 import { s } from '../state.js?v=9.6.1';
 import { $, fmt } from '../dom.js?v=9.6.1';
@@ -14,7 +15,7 @@ import { shieldField, shieldImpact, shieldRecharge, shieldVisualState } from './
 import { destruction, preloadExplosion } from './explosions.js?v=9.6.1';
 import { departureWindow, departurePose, transitLabel, drawWarp } from './transit.js?v=9.6.1';
 import { background, REGION_NAMES, regionForSector } from './background.js?v=9.6.1';
-import { renderTacticalBoard, bindTacticalBoard } from './tactical-ui.js?v=9.6.1';
+import { renderTacticalBoard, bindTacticalBoard } from './tactical-ui.js?v=9.6.1-cinema';
 const cv = $('battlefield');
 const ctx = cv.getContext('2d');
 cv.width = W * 2;
@@ -86,7 +87,7 @@ function frame(ms) {
         return;
     prev = ms;
     if ($("combat").hidden && !battleView.classList.contains("cinema-expanded")) return;
-    let wall = Date.now();
+    let wall = displayTime();
     let m = s.mission;
     if (!m)
         return;
@@ -105,6 +106,11 @@ function frame(ms) {
         updateBattleHud(m, wall);
         return;
     }
+    const finale = m.boss && m.result === 'win' && m.resolvedAt && quality !== 'calm' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const elapsed = wall - m.resolvedAt;
+    // Stretch the impact, then catch up before the next deployment.
+    if (finale && elapsed >= 0 && elapsed < 1200)
+        wall = m.resolvedAt + (elapsed < 600 ? elapsed * .4 : 240 + (elapsed - 600) * 1.6);
     region = background(m.i, bc, ms, quality);
     let age = (wall - m.start) / 1000;
     let t = age;
@@ -215,6 +221,10 @@ function frame(ms) {
         ctx.fillText((e.crit ? 'CRIT ' : '') + fmt(e.amount), b.x, b.y - 16 - q * 20);
         ctx.globalAlpha = 1;
     }
+    if (finale && elapsed >= 0 && elapsed < 1250) {
+        const last = m.enemies.find(u => u.dead === m.resolvedAt);
+        if (last && map[last.id]) victoryBurst(ctx, map[last.id], elapsed);
+    }
     ctx.restore();
     if (m.boss) {
         ctx.strokeStyle = m.phase === 2 ? '#ff789b99' : '#edc17c88';
@@ -236,16 +246,22 @@ function frame(ms) {
     else if (m.result === 'win' && wall >= m.end - VICTORY_MS && wall < m.end && !positions.some(u => u.hp <= 0 && u.dead && wall - u.dead < 300)) {
         let i = m.i;
         let f = foe(i);
+        ctx.save();
+        if (finale) {
+            const reveal = Math.min(1, (wall - (m.end - VICTORY_MS)) / 320);
+            ctx.translate(0, -12 * (1 - reveal) ** 2);
+            ctx.globalAlpha = .45 + .55 * reveal;
+        }
         ctx.fillStyle = '#081523ee';
-        ctx.strokeStyle = '#55d9bc99';
+        ctx.strokeStyle = m.boss ? '#ffcf7b' : '#55d9bc99';
         ctx.beginPath();
         ctx.roundRect(63, 39, 354, 51, 6);
         ctx.fill();
         ctx.stroke();
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#a5ffe9';
         ctx.font = 'bold 13px system-ui';
-        ctx.fillText('✦ VICTORY · SECTOR ' + (i+1), 240, 54);
+        ctx.fillStyle = m.boss ? '#ffdc89' : '#a5ffe9';
+        ctx.fillText((m.boss ? '✦ BOSS DEFEATED' : '✦ VICTORY') + ' · SECTOR ' + (i+1), 240, 54);
         [['ORE', f.ore, '#e4f0f8'], ['AETHER', f.aether, '#62ffe4'], ['CREDITS', f.credits, '#ffd18a'], ['XP', 30 + i * 10, '#b8b6ff']].forEach(([label, n, col], j) => {
             let x = 106 + j * 89;
             ctx.fillStyle = col;
@@ -254,6 +270,7 @@ function frame(ms) {
             ctx.font = '8px system-ui';
             ctx.fillText(label, x, 83);
         });
+        ctx.restore();
     }
     updateBattleHud(m, wall);
     if (wall - lastInspect > 250) {
@@ -358,5 +375,31 @@ function drawStormArc(ctx, a, b, age) {
     ctx.strokeStyle = '#f1ffff';
     ctx.lineWidth = 1.5;
     ctx.stroke();
+    ctx.restore();
+}
+
+function victoryBurst(ctx, ship, elapsed) {
+    ctx.save();
+    ctx.translate(ship.x,ship.y);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let wave=0;wave<3;wave++) {
+        const t=(elapsed-wave*145)/950;
+        if (t<0 || t>1) continue;
+        ctx.globalAlpha=(1-t)**2;
+        ctx.strokeStyle=['#ffbd73','#ff7855','#fff2be'][wave];
+        ctx.lineWidth=4*(1-t);
+        ctx.beginPath();
+        ctx.arc(0,0,6+150*Math.sqrt(t),0,Math.PI*2);
+        ctx.stroke();
+        for (let n=0;n<22;n++) {
+            const angle=n*2.4+wave;
+            const radius=(32+(n*43)%109)*(1-(1-t)**3);
+            const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius;
+            ctx.beginPath();
+            ctx.moveTo(x*.91,y*.91);
+            ctx.lineTo(x,y);
+            ctx.stroke();
+        }
+    }
     ctx.restore();
 }

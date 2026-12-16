@@ -1106,7 +1106,7 @@ button.shortfall:disabled {
 .tier-Rare { --tier:#79c6ff; }
 .tier-Epic { --tier:#d5a6ff; }
 .tier-Legendary { --tier:#ffce6e; }
-#latestCore[class*="tier-"] { color:var(--tier); }
+.relic i { position:absolute; top:50%; left:50%; width:4px; height:4px; background:currentColor; border-radius:50%; pointer-events:none; }
 #battleCommands { position:relative; }
 #buildCue {
   position:absolute;
@@ -1152,6 +1152,32 @@ button.shortfall:disabled {
   font-size:11px;
   text-align:center;
   font-variant-numeric:tabular-nums;
+}
+.rate-panel { text-align:right; }
+#rateNote { font-size:11px; color:var(--cyan); }
+#rates { display:flex; gap:3px; margin-top:3px; }
+#rates button { padding:4px; min-width:36px; min-height:34px; }
+#rates [aria-pressed=true] { background:#164143; border-color:var(--cyan); color:var(--cyan); }
+#playbackSettings div,.drop-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+#fxVolume { flex:1; min-width:0; accent-color:var(--cyan); }
+#playbackSettings label { font-size:13px; }
+#playbackSettings small { display:block; margin-top:8px; }
+#dropCard:not([hidden]) {
+  display:grid; grid-template-columns:48px 1fr; align-items:center; gap:10px;
+  margin:10px 0; padding:12px; background:radial-gradient(ellipse at top left,color-mix(in srgb,var(--tier) 15%,#0d1825),#0d1825 85%);
+  border:1px solid var(--tier); border-radius:12px; font-size:12px; line-height:1.5;
+}
+#dropCard b { display:block; font-size:15px; }
+#dropTier { font-size:10px; text-transform:uppercase; letter-spacing:1px; color:var(--tier); }
+.drop-actions { grid-column:1/-1; }
+#dropCard small { color:#b3c7d9; }
+#equipDrop { color:var(--tier); border-color:currentColor; }
+.relic { position:relative; text-align:center; font-size:31px; color:var(--tier); text-shadow:0 0 14px currentColor; }
+.relic:before,.relic:after { content:''; position:absolute; inset:6px; border:1px solid currentColor; transform:rotate(45deg); }
+.relic:after { inset:3px; border-radius:50%; opacity:.5; }
+@media (prefers-reduced-motion:no-preference) {
+  .relic:after { animation:relic-ring 2.2s ease-out infinite; }
+  @keyframes relic-ring { to { transform:scale(1.35); opacity:0; } }
 }
 
 </style>
@@ -1239,10 +1265,9 @@ button.shortfall:disabled {
         Sector 1
        </h2>
       </div>
-      <div class="live-tag">
-       <i>
-       </i>
-       AUTO
+      <div class="rate-panel">
+       <small id="rateNote"></small>
+       <div id="rates" role="group" aria-label="Simulation speed"><button value="1">1×</button><button value="2">2×</button><button value="4">4×</button></div>
       </div>
      </div>
      <div class="battle-card">
@@ -1334,6 +1359,12 @@ button.shortfall:disabled {
      <div class="inspect" hidden="" id="shipInspect">
      </div>
      <p class="farm-risk" hidden="" id="combatFarmRisk"></p>
+     <section id="dropCard" hidden="" aria-label="Latest reactor core">
+      <div class="relic" aria-hidden="true">✦</div>
+      <div><span id="dropTier"></span><b id="dropTitle"></b><div id="dropEffect"></div>
+       <small id="dropCompare"></small></div>
+      <div class="drop-actions"><small id="collection"></small><button id="equipDrop">Quick equip</button></div>
+     </section>
      <button id="openBuild"><b id="activeBuild"></b><small id="latestCore"></small></button>
      <div class="combat-summary">
       <div>
@@ -1801,6 +1832,12 @@ button.shortfall:disabled {
        </h2>
       </div>
      </div>
+     <section class="card" id="playbackSettings">
+      <h3>Sound &amp; speed</h3>
+      <div><label for="fxVolume">Effects</label><input id="fxVolume" type="range" min="0" max="100" step="1"><button id="muteFx">Mute</button></div>
+      <label><input id="bossRate" type="checkbox"> Play boss challenges at 1×</label>
+      <small>Speed changes combat, cooldowns and production. Background and offline progress run at 1×.</small>
+     </section>
      <div class="card">
       <h3>
        Battlefield display
@@ -2799,6 +2836,196 @@ function catchup(from, to) {
 }
 
 
+// ===== src/timeline.js =====
+
+
+function liveRate(m, visible) {
+    if (!visible || (s.normalBoss !== false && m?.boss && m.challenge)) return 1;
+    return [2,4].includes(s.speed) ? s.speed : 1;
+}
+
+// Split at battle transitions so a queued boss starts at its chosen speed.
+function advanceLive(elapsed, visible) {
+    while (elapsed > 0) {
+        const rate = liveRate(s.mission, visible);
+        const boundary = s.mission.result ? s.mission.end : s.mission.next;
+        const step = visible && elapsed < 60000 ? Math.min(elapsed, Math.max(1, boundary - clock.last) / rate) : elapsed;
+        const end = clock.last + step * rate;
+        catchup(clock.last, end);
+        clock.last = end;
+        elapsed -= step;
+    }
+}
+
+function restoreTimeline(now) {
+    const away = Math.max(0, now - (s.wallSaved ?? s.last));
+    clock.last = s.last + away;
+    catchup(s.last, clock.last);
+    clock.wall = now;
+    clock.visible = !document.hidden;
+    return Math.min(28800, away / 1000);
+}
+
+function displayTime() {
+    return clock.last + Math.min(100, Math.max(0, Date.now() - clock.wall)) * liveRate(s.mission, clock.visible);
+}
+
+
+// ===== src/audio.js =====
+
+let audioContext, output, previousVolume;
+const levels = () => s.muted ? 0 : (s.volume ?? 35) / 100;
+function unlockAudio() {
+    if (!window.AudioContext) return;
+    if (!audioContext) {
+        audioContext = new AudioContext();
+        output = audioContext.createGain();
+        output.connect(audioContext.destination);
+        output.gain.value = levels();
+    }
+    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+}
+function updateVolume() {
+    if (!output || previousVolume === levels()) return;
+    previousVolume = levels();
+    output.gain.setTargetAtTime(previousVolume, audioContext.currentTime, .015);
+}
+
+function tone(hz, end, duration, volume, type = 'sine', delay = 0) {
+    const c = audioContext;
+    const t = c.currentTime + delay;
+    const env = c.createGain();
+    const osc = c.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(hz,t);
+    osc.frequency.exponentialRampToValueAtTime(end,t+duration);
+    env.gain.setValueAtTime(.0001,t);
+    env.gain.exponentialRampToValueAtTime(volume,t+.008);
+    env.gain.exponentialRampToValueAtTime(.0001,t+duration);
+    osc.connect(env).connect(output);
+    osc.start(t);
+    osc.stop(t+duration);
+}
+function sound(kind) {
+    if (!audioContext || !levels() || document.hidden) return;
+    switch (kind) {
+        case 'buy': tone(480,720,.14,.16); tone(960,960,.2,.1,'sine',.07); break;
+        case 'break': tone(1500,140,.28,.10,'triangle'); break;
+        case 'shield': tone(330,490,.12,.08); break;
+        case 'heavy': tone(170,32,.28,.20,'triangle'); break;
+        case 'laser': tone(850,230,.12,.055,'triangle'); break;
+        case 'blast': tone(115,23,.48,.24,'triangle'); tone(62,27,.25,.07,'sawtooth'); break;
+        case 'victory':
+            sound('blast');
+            tone(140,25,1.1,.32,'triangle',.14);
+            [220,330,440,660].forEach((f,i)=>tone(f,f,.75,.14,'sine',.22+i*.105));
+            break;
+        case 'loot':
+        case 'legend':
+            (kind === 'legend' ? [523,659,784,1047,1319] : [659,988]).forEach((f,i)=>tone(f,f,.55,.13,'sine',i*.085));
+    }
+}
+
+let lastBeat = 0;
+function playBattleSounds(m, since, discovery) {
+    if (!audioContext || document.hidden) return;
+    if (s.discovery && s.discovery !== discovery) sound(s.discovery.key === 'arc' ? 'legend' : 'loot');
+    if (m.result === 'win' && m.boss && m.resolvedAt > since) return sound('victory');
+    if (performance.now() - lastBeat < 115) return;
+    const events = m.events.filter(e => e.at > since);
+    const death = [...m.allies,...m.enemies].some(u=>u.dead > since);
+    const effect = death ? 'blast' : events.some(e=>e.shieldBroken) ? 'break' :
+        events.some(e=>e.flight && ['frigate','dread','barrage'].includes(e.kind)) ? 'heavy' :
+        events.some(e=>e.flight) ? 'laser' : events.some(e=>e.kind==='impact' && e.shield) ? 'shield' : null;
+    if (effect) {
+        lastBeat = performance.now();
+        sound(effect);
+    }
+}
+
+
+// ===== src/presentation.js =====
+
+
+
+
+
+function bindPresentation(act) {
+    for (const event of ['pointerdown','keydown'])
+        document.addEventListener(event, unlockAudio, { passive:true });
+    for (const button of $('rates').children)
+        button.onclick = () => act(() => { s.speed = Number(button.value); });
+    $('bossRate').onchange = () => {
+        const checked = $('bossRate').checked;
+        act(() => { s.normalBoss = checked; });
+    };
+    $('muteFx').onclick = () => act(() => {
+        s.muted = !s.muted;
+        updateVolume();
+        sound('buy');
+    });
+    $('fxVolume').oninput = () => {
+        s.volume = Number($('fxVolume').value);
+        updateVolume();
+    };
+    $('fxVolume').onchange = () => act(() => sound('buy'));
+    $('equipDrop').onclick = () => {
+        const key = s.discovery?.key;
+        act(() => {
+            if (!s.cores[key]) return;
+            s.core = key;
+            sound('buy');
+        });
+    };
+}
+
+let shownDrop, comparedCore, comparedMission;
+function renderPresentation() {
+    for (const button of $('rates').children)
+        button.setAttribute('aria-pressed', String(Number(button.value) === (s.speed || 1)));
+    const rate = liveRate(s.mission, true);
+    $('rateNote').textContent = rate !== (s.speed || 1) ? 'Boss · 1×' : 'Auto · ' + rate + '×';
+    $('bossRate').checked = s.normalBoss !== false;
+    $('fxVolume').value = s.volume ?? 35;
+    $('muteFx').textContent = s.muted ? 'Unmute' : 'Mute';
+    $('muteFx').setAttribute('aria-pressed',String(!!s.muted));
+    updateVolume();
+    const drop = s.discovery;
+    $('dropCard').hidden = !drop;
+    if (!drop) { shownDrop = null; return; }
+    if (shownDrop === drop && comparedCore === s.core && comparedMission === s.mission) return;
+    const [name,rarity,,effect] = cores[drop.key];
+    const equipped = s.core === drop.key;
+    const card = $('dropCard');
+    card.className = 'tier-' + rarity;
+    $('dropTier').textContent = rarity + ' · Sector ' + drop.sector + (drop.rank === 1 ? ' · Discovered' : ' · Upgraded');
+    $('dropTitle').textContent = name + ' · ' + drop.rank + '/3';
+    $('dropEffect').textContent = effect(coreStrength(drop.rank));
+    $('dropCompare').textContent = equipped ? 'Equipped' + (s.mission.build?.core !== s.core || s.mission.build.rank !== drop.rank ? ' next battle' : '') :
+        'Equipped · ' + cores[s.core][0] + ' · ' + cores[s.core][3](coreStrength(s.cores[s.core]));
+    $('equipDrop').hidden = equipped;
+    $('collection').textContent = Object.keys(s.cores).length + '/' + Object.keys(cores).length + ' cores collected';
+    if (shownDrop !== drop && clock.last - drop.at < 1000 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        card.animate([{opacity:.4,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:420});
+        const gem = card.querySelector('.relic');
+        for (let i = 0; i < 12; i++) {
+            const particle = document.createElement('i');
+            gem.append(particle);
+            const angle = i * Math.PI / 6;
+            const radius = i % 2 ? 24 : 35;
+            const animation = particle.animate([
+                { transform:'scale(1)', opacity:1 },
+                { transform:'translate(' + Math.cos(angle)*radius + 'px,' + Math.sin(angle)*radius + 'px) scale(.2)', opacity:0 }
+            ], { duration:750, easing:'ease-out' });
+            animation.onfinish = () => particle.remove();
+        }
+    }
+    shownDrop = drop;
+    comparedCore = s.core;
+    comparedMission = s.mission;
+}
+
+
 // ===== src/signals-ui.js =====
 
 
@@ -2879,10 +3106,7 @@ function renderLoadout() {
     $('activeBuild').textContent = m.pulse && clock.last - m.pulse.at < 1500 ? m.pulse.text :
         'Loadout · ' + buildName(active) + (pending ? ' · Change queued' : '');
     const drop = s.discovery;
-    $('latestCore').textContent = drop ? 'S' + drop.sector + ' loot · ' + cores[drop.key][1] + ' ' +
-        cores[drop.key][0] + ' · Rank ' + drop.rank + (drop.key === s.core ? ' · Equipped' : ' · Inspect ›') :
-        'Win a battle to recover your first core ›';
-    $('latestCore').className = drop ? 'tier-' + cores[drop.key][1] : '';
+    $('latestCore').textContent = drop ? 'Manage cores and specialization ›' : 'Win a battle to recover your first core ›';
     const cue = $('buildCue');
     const recent = drop && clock.last >= drop.at && clock.last - drop.at < 2800;
     const message = recent ? (drop.rank === 1 ? 'Recovered ' : 'Upgraded ') + cores[drop.key][0] + ' · Rank ' + drop.rank :
@@ -3084,6 +3308,7 @@ function ability(k, now) {
 
 // ===== src/research-ui.js =====
 
+
 // Research screen: live previews use the same calculation as combat recommendations.
 
 
@@ -3121,6 +3346,7 @@ function bindResearch(act) {
         const key = button.dataset.tech;
         const before = power(), oldRank = techRank(key);
         if (!buyTech(key, $('techBatch').value)) return;
+        sound('buy');
         if (lastPurchase) $('tech-receipt-' + lastPurchase.key).hidden = true;
         const after = power(), rank = techRank(key), gain = after - before;
         lastPurchase = { key, before, after, gain, rank };
@@ -3172,6 +3398,8 @@ function renderResearch() {
 
 
 
+
+
 // Main management interface and player input.
 
 
@@ -3190,6 +3418,7 @@ function render() {
         $(k).textContent = fmt(s[k]);
     renderEconomy();
     renderLoadout();
+    renderPresentation();
     renderResearch();
     $('level').textContent = 'LVL ' + level();
     $('rank').textContent = fmt(s.xp) + ' XP';
@@ -3382,12 +3611,14 @@ function bindUI({ tick, save }) {
         render();
         save();
     }
+    bindPresentation(act);
     bindLoadout(act);
     bindSignals(act);
     function buy(k, selection = 1) {
         const quote = purchaseQuote(k, selection);
         if (quote.affordable) {
             pay(quote.cost);
+            sound('buy');
             s[k] += quote.quantity;
             s.xp += 5 * quote.quantity;
             if (k === 'research') {
@@ -3467,7 +3698,7 @@ function bindUI({ tick, save }) {
             return;
         }
         resetState();
-        clock.last = Date.now();
+        clock.wall = clock.last = Date.now();
         startBattle(clock.last);
         resetting = false;
         $('reset').textContent = 'Reset game';
@@ -4674,6 +4905,7 @@ function background(i, bc, frameMs, quality) {
 
 
 // ===== src/graphics/tactical-ui.js =====
+
 // A tactical marker maps to one combat formation, including its real ship count.
 
 const tacticalClasses = {
@@ -4713,7 +4945,7 @@ function selectTacticalFormation(id) {
     markers.get(tacticalSelected)?.button.setAttribute('aria-pressed', 'false');
     tacticalSelected = id;
     markers.get(id)?.button.setAttribute('aria-pressed', 'true');
-    refreshTacticalDetail(boardMission, Date.now());
+    refreshTacticalDetail(boardMission, displayTime());
 }
 
 function createTacticalSide(units, id) {
@@ -4786,6 +5018,7 @@ function bindTacticalBoard() {
 
 
 // ===== src/graphics/renderer.js =====
+
 // Canvas rendering, camera, visual quality and ship inspection.
 
 
@@ -4874,7 +5107,7 @@ function frame(ms) {
         return;
     prev = ms;
     if ($("combat").hidden && !battleView.classList.contains("cinema-expanded")) return;
-    let wall = Date.now();
+    let wall = displayTime();
     let m = s.mission;
     if (!m)
         return;
@@ -4893,6 +5126,11 @@ function frame(ms) {
         updateBattleHud(m, wall);
         return;
     }
+    const finale = m.boss && m.result === 'win' && m.resolvedAt && quality !== 'calm' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const elapsed = wall - m.resolvedAt;
+    // Stretch the impact, then catch up before the next deployment.
+    if (finale && elapsed >= 0 && elapsed < 1200)
+        wall = m.resolvedAt + (elapsed < 600 ? elapsed * .4 : 240 + (elapsed - 600) * 1.6);
     region = background(m.i, bc, ms, quality);
     let age = (wall - m.start) / 1000;
     let t = age;
@@ -5003,6 +5241,10 @@ function frame(ms) {
         ctx.fillText((e.crit ? 'CRIT ' : '') + fmt(e.amount), b.x, b.y - 16 - q * 20);
         ctx.globalAlpha = 1;
     }
+    if (finale && elapsed >= 0 && elapsed < 1250) {
+        const last = m.enemies.find(u => u.dead === m.resolvedAt);
+        if (last && map[last.id]) victoryBurst(ctx, map[last.id], elapsed);
+    }
     ctx.restore();
     if (m.boss) {
         ctx.strokeStyle = m.phase === 2 ? '#ff789b99' : '#edc17c88';
@@ -5024,16 +5266,22 @@ function frame(ms) {
     else if (m.result === 'win' && wall >= m.end - VICTORY_MS && wall < m.end && !positions.some(u => u.hp <= 0 && u.dead && wall - u.dead < 300)) {
         let i = m.i;
         let f = foe(i);
+        ctx.save();
+        if (finale) {
+            const reveal = Math.min(1, (wall - (m.end - VICTORY_MS)) / 320);
+            ctx.translate(0, -12 * (1 - reveal) ** 2);
+            ctx.globalAlpha = .45 + .55 * reveal;
+        }
         ctx.fillStyle = '#081523ee';
-        ctx.strokeStyle = '#55d9bc99';
+        ctx.strokeStyle = m.boss ? '#ffcf7b' : '#55d9bc99';
         ctx.beginPath();
         ctx.roundRect(63, 39, 354, 51, 6);
         ctx.fill();
         ctx.stroke();
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#a5ffe9';
         ctx.font = 'bold 13px system-ui';
-        ctx.fillText('✦ VICTORY · SECTOR ' + (i+1), 240, 54);
+        ctx.fillStyle = m.boss ? '#ffdc89' : '#a5ffe9';
+        ctx.fillText((m.boss ? '✦ BOSS DEFEATED' : '✦ VICTORY') + ' · SECTOR ' + (i+1), 240, 54);
         [['ORE', f.ore, '#e4f0f8'], ['AETHER', f.aether, '#62ffe4'], ['CREDITS', f.credits, '#ffd18a'], ['XP', 30 + i * 10, '#b8b6ff']].forEach(([label, n, col], j) => {
             let x = 106 + j * 89;
             ctx.fillStyle = col;
@@ -5042,6 +5290,7 @@ function frame(ms) {
             ctx.font = '8px system-ui';
             ctx.fillText(label, x, 83);
         });
+        ctx.restore();
     }
     updateBattleHud(m, wall);
     if (wall - lastInspect > 250) {
@@ -5149,6 +5398,32 @@ function drawStormArc(ctx, a, b, age) {
     ctx.restore();
 }
 
+function victoryBurst(ctx, ship, elapsed) {
+    ctx.save();
+    ctx.translate(ship.x,ship.y);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let wave=0;wave<3;wave++) {
+        const t=(elapsed-wave*145)/950;
+        if (t<0 || t>1) continue;
+        ctx.globalAlpha=(1-t)**2;
+        ctx.strokeStyle=['#ffbd73','#ff7855','#fff2be'][wave];
+        ctx.lineWidth=4*(1-t);
+        ctx.beginPath();
+        ctx.arc(0,0,6+150*Math.sqrt(t),0,Math.PI*2);
+        ctx.stroke();
+        for (let n=0;n<22;n++) {
+            const angle=n*2.4+wave;
+            const radius=(32+(n*43)%109)*(1-(1-t)**3);
+            const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius;
+            ctx.beginPath();
+            ctx.moveTo(x*.91,y*.91);
+            ctx.lineTo(x,y);
+            ctx.stroke();
+        }
+    }
+    ctx.restore();
+}
+
 
 // ===== src/main.js =====
 // Application entry point. Initialize saved state before starting the UI and clock.
@@ -5157,14 +5432,19 @@ function drawStormArc(ctx, a, b, age) {
 
 
 
+
 function save() {
+    s.wallSaved = clock.wall;
     const ok = persistGame(clock.last);
     $('saveStatus').textContent = ok ? 'Progress saved on this device' : 'Storage unavailable · session only';
 }
 function tick() {
     let now = Date.now();
-    catchup(clock.last, now);
-    clock.last = now;
+    const since = clock.last, discovery = s.discovery;
+    advanceLive(Math.max(0, now - clock.wall), clock.visible);
+    if (clock.visible) playBattleSounds(s.mission, since, discovery);
+    clock.wall = now;
+    clock.visible = !document.hidden;
     render();
     if (now - clock.saved > 3000) {
         save();
@@ -5173,11 +5453,10 @@ function tick() {
 }
 loadGame();
 const now = Date.now();
-const away = Math.min(28800, Math.max(0, (now - s.last) / 1000));
-catchup(s.last, now);
+const away = restoreTimeline(now);
 if (away > 30)
     say('Welcome back! ' + Math.floor(away / 60) + 'm of automatic combat and production collected.');
-clock.last = now;
+
 clock.saved = now;
 bindUI({ tick, save });
 render();

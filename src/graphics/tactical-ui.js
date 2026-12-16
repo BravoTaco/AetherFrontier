@@ -1,3 +1,4 @@
+import { displayTime } from '../timeline.js';
 // A tactical marker maps to one combat formation, including its real ship count.
 import { $, fmt } from '../dom.js?v=9.6.1';
 
@@ -38,7 +39,7 @@ function selectTacticalFormation(id) {
     markers.get(tacticalSelected)?.button.setAttribute('aria-pressed', 'false');
     tacticalSelected = id;
     markers.get(id)?.button.setAttribute('aria-pressed', 'true');
-    refreshTacticalDetail(boardMission, Date.now());
+    refreshTacticalDetail(boardMission, displayTime());
 }
 
 function createTacticalSide(units, id) {
