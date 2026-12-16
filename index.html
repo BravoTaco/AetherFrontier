@@ -7,7 +7,7 @@
   <title>
    Aether Frontier | Command
   </title>
-  <link href="styles/game.css?v=9.6.1-workshop" rel="stylesheet"/>
+  <link href="styles/game.css?v=9.6.1-galaxy" rel="stylesheet"/>
  </head>
  <body>
   <main class="game-shell">
@@ -614,7 +614,7 @@
         NAVIGATION / FRONTIER
        </div>
        <h2>
-        Sector map
+        Galaxy map
        </h2>
       </div>
      </div>
@@ -632,7 +632,24 @@
       <div class="sector-number" id="highestSector">
        01
       </div>
-      <div class="sector-map" id="sectorMap">
+      <div class="chart-controls">
+       <button id="chartPrev" aria-label="Previous region">‹</button>
+       <div><b id="regionName"></b><small id="regionRange"></small></div>
+       <button id="chartNext" aria-label="Next region">›</button>
+      </div>
+      <div id="mapWindow" tabindex="0" aria-label="Galaxy chart, scroll to pan when zoomed">
+       <div id="sectorMap"></div>
+      </div>
+      <div class="chart-controls">
+       <button id="locateFleet">Locate fleet</button>
+       <button id="zoomOut" aria-label="Zoom out">−</button>
+       <button id="zoomIn" aria-label="Zoom in">+</button>
+      </div>
+      <button hidden="" id="chartAlert"></button>
+      <div class="star-details">
+       <strong id="systemName"></strong><small id="systemIntel"></small><small id="systemRewards"></small>
+       <button class="primary" id="plotCourse"></button>
+       <small id="courseStatus" role="status"></small>
       </div>
       <div class="farm-picker">
        <label for="farmSector">Farm unlocked sector</label>
@@ -818,7 +835,7 @@
     </button>
    </nav>
   </main>
-  <script src="src/main.js?v=9.6.1-workshop" type="module">
+  <script src="src/main.js?v=9.6.1-galaxy" type="module">
   </script>
  </body>
 </html>

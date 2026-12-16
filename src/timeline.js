@@ -1,5 +1,5 @@
 import { s, clock } from './state.js?v=9.6.1';
-import { catchup } from './simulation.js?v=9.6.1-workshop';
+import { catchup } from './simulation.js?v=9.6.1-galaxy';
 
 export function liveRate(m, visible) {
     if (!visible || (s.normalBoss !== false && m?.boss && m.challenge)) return 1;

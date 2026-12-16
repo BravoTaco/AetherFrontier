@@ -2,8 +2,8 @@
 import { s } from './state.js?v=9.6.1';
 import { STEP } from './config.js?v=9.6.1';
 import { commandBuffs } from './research.js?v=9.6.1';
-import { alive, power } from './fleet.js?v=9.6.1-workshop';
-import { launch } from './combat.js?v=9.6.1-workshop';
+import { alive, power } from './fleet.js?v=9.6.1-galaxy';
+import { launch } from './combat.js?v=9.6.1-galaxy';
 import { say } from './dom.js?v=9.6.1';
 import { disruptBossSurge } from './boss.js?v=9.6.1-signals';
 export function ability(k, now) {

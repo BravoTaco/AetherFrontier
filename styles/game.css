@@ -662,37 +662,6 @@ small,.muted {
   font-weight:600;
   color:var(--cyan);
 }
-.sector-map {
-  display:grid;
-  grid-template-columns:repeat(6,minmax(0,1fr));
-  gap:4px;
-  margin:12px 0;
-}
-.sector-node {
-  padding:8px 2px;
-  text-align:center;
-  border-radius:7px;
-  border:1px solid var(--line);
-  background:#0c1723;
-}
-.sector-node b {
-  display:block;
-  font-size:17px;
-}
-.sector-node small {
-  font-size:8px;
-}
-.sector-node.engaged {
-  border-color:var(--cyan);
-  color:var(--cyan);
-  background:#153137;
-}
-.sector-node.locked {
-  opacity:.45;
-}
-.sector-node.unlocked {
-  border-color:#50715f;
-}
 .setting {
   padding:10px 0;
   border-top:1px solid var(--line);
@@ -1190,3 +1159,43 @@ button.shortfall:disabled {
 #forgeDrop { color:var(--cyan); }
 #medals .earned b:before { content:'✦ '; color:#ffcd71; }
 #goals .earned { border-color:#76633c; }
+.chart-controls { display:flex; align-items:center; gap:6px; margin:8px 0; }
+.chart-controls div { flex:1; text-align:center; font-size:14px; }
+.chart-controls small,.star-details small { display:block; color:#b5c9da; line-height:1.5; }
+.chart-controls button { min-width:44px; font-size:19px; padding:4px; }
+#locateFleet { margin-right:auto; padding-inline:12px; font-size:12px; }
+#mapWindow { width:100%; height:clamp(265px,40vh,390px); overflow:auto; border:1px solid #395067; border-radius:12px; background:#051020; }
+#sectorMap { position:relative; width:100%; height:100%; background-size:cover; background-position:center; user-select:none; isolation:isolate; }
+#sectorMap svg,#sectorMap:before { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+#sectorMap:before { content:''; background:radial-gradient(circle,#fff 0 1px,transparent 1.2px) 7px 0/53px 67px,radial-gradient(circle,#96d9ff 0 .8px,transparent 1px) 15px 9px/37px 41px; opacity:.55; }
+#sectorMap line { stroke:#97abd699; stroke-width:1.6; vector-effect:non-scaling-stroke; stroke-dasharray:4 5; }
+#sectorMap .mapped { stroke:#6cffe5; stroke-dasharray:9 3; }
+#sectorMap .spur { stroke:#ffce78; stroke-dasharray:3 4; }
+#sectorMap button {
+  position:absolute; transform:translate(-50%,-50%); padding:0; width:44px; height:44px;
+  border-radius:50%; border:1px solid currentColor; background:radial-gradient(circle at 33% 22%,#304660,#091321 70%);
+  color:#bdcce1; font-size:14px; box-shadow:0 0 0 3px #040e1c90;
+}
+#sectorMap .charted { color:var(--cyan); }
+#sectorMap .boss-node { color:#ffa0ae; box-shadow:0 0 16px #f95c8daa; }
+#sectorMap .spur-node { color:#ffda87; border-style:dashed; }
+#sectorMap .live { background:radial-gradient(circle at 30% 20%,#237e88,#0b3044); color:white; }
+#sectorMap [aria-pressed=true] { outline:2px solid white; outline-offset:2px; }
+#sectorMap button:focus-visible { outline:3px dotted gold; outline-offset:3px; }
+#sectorMap small { display:block; color:inherit; font-size:9px; }
+.star-details { border-left:2px solid var(--cyan); padding:8px 10px; background:#0a1521; margin-bottom:14px; font-size:14px; }
+.star-details small { margin-top:4px; }
+#systemRewards,#courseStatus { color:#ffda87; }
+#plotCourse { width:100%; margin-top:8px; }
+@media (prefers-reduced-motion:no-preference) {
+  #sectorMap .mapped { animation:route-flow 3s linear infinite; }
+  #sectorMap:before { animation:star-glow 4s ease-in-out infinite alternate; }
+  @keyframes route-flow { to { stroke-dashoffset:-36; } }
+  @keyframes star-glow { to { opacity:.22; } }
+}
+#sectorMap .plotted { color:#ffdd79; box-shadow:0 0 16px #ffda78aa; }
+#sectorMap .flight-path { stroke:#ffdc75; stroke-width:3; stroke-dasharray:8 4; }
+#chartAlert { width:100%; margin:0 0 8px; background:#251f38; border-color:#77649c; color:#dabaff; }
+@media (prefers-reduced-motion:no-preference) {
+  #sectorMap .flight-path { animation:route-flow 1.2s linear infinite; }
+}

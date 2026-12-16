@@ -1,10 +1,11 @@
-import { recordBattle, moduleStats, victoryLoot } from './progression.js';
-import { resolveSignal } from './signals.js?v=9.6.1-workshop';
-import { awardCore, deployedBuild, buildMultiplier, coreStrength } from './loadout.js';
+import { expeditionAt, stepExpedition, settleExpedition, battleSpoils } from './exploration.js';
+import { recordBattle, moduleStats } from './progression.js';
+import { resolveSignal } from './signals.js?v=9.6.1-galaxy';
+import { awardCore, deployedBuild, buildMultiplier, coreStrength } from './loadout.js?v=9.6.1-galaxy';
 // Battle lifecycle, targeting, projectile scheduling and damage resolution.
 import { s } from './state.js?v=9.6.1';
 import { STEP, MIN_BATTLE, MAX_BATTLE, VICTORY_MS, foe } from './config.js?v=9.6.1';
-import { unit, group, hostileFleet, normalizeFleet, legacyPower, applyShipResearch, alive, total, health } from './fleet.js?v=9.6.1-workshop';
+import { unit, group, hostileFleet, normalizeFleet, legacyPower, applyShipResearch, alive, total, health } from './fleet.js?v=9.6.1-galaxy';
 import { fmt, say } from './dom.js?v=9.6.1';
 import { stepBossMove, bossShotMultiplier, stepRegionalTrait } from './boss.js?v=9.6.1-signals';
 // Spread heavy formations across their full reload cycle, not the three
@@ -22,15 +23,15 @@ export function scheduleOpeningFire(units, at, sector) {
         }
     }
 }
-export function startBattle(at, challenge = false, target = null) {
-    let i = challenge ? (Number.isInteger(target) ? target : s.highest + 1) : s.sector;
+export function startBattle(at, challenge = false, target = null, expedition = null) {
+    let i = expedition ? expedition.i : challenge ? (Number.isInteger(target) ? target : s.highest + 1) : s.sector;
     let boss = (i + 1) % 5 === 0;
     let mult = 1.12 ** s.research;
     let allies = [unit('flagship', 1, 0, false, mult)];
     for (let [key, type, limit] of [['fighter', 'fighter', 14], ['frigate', 'frigate', 10], ['dread', 'dread', 6]])
         for (let w of group(s[key], limit))
             allies.push(unit(type, w, allies.length, false, mult));
-    let ep = foe(i).power * (i === 0 ? .68 : 1);
+    let ep = expedition?.power ?? foe(i).power * (i === 0 ? .68 : 1);
     let enemies = hostileFleet(i, ep);
     normalizeFleet(allies, legacyPower());
     const gear = moduleStats();
@@ -40,7 +41,7 @@ export function startBattle(at, challenge = false, target = null) {
     scheduleOpeningFire(enemies, at, i);
     const contract = challenge && s.signal?.accepted ? s.signal : null;
     if (contract) s.signal = null;
-    s.mission = { gear, contract, build: deployedBuild(), i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
+    s.mission = { expedition, gear, contract, build: deployedBuild(), i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
 }
 export function damage(m, a, b, amount, at, kind, splash = false) {
     if (b.hp <= 0 || amount <= 0)
@@ -88,6 +89,8 @@ export function damage(m, a, b, amount, at, kind, splash = false) {
             shieldSource: shield > 0 ? a.id : null, shieldSplash: splash, breakSource: shieldBroken ? a.id : null });
 }
 export function launch(m, a, b, d, at, kind, due = at + STEP) {
+    if (m.expedition?.region === 4) due += STEP;
+    if (m.expedition?.region === 5 && a.id[0] === 'E') d *= 1.2;
     m.pending ??= [];
     let shot = { a: a.id, b: b.id, at, due, amount: d, kind, shield: b.shield > 0, flight: true };
     m.pending.push(shot);
@@ -133,6 +136,7 @@ export function stepBattle(m, at) {
     if (m.result)
         return;
     resolveShots(m, at);
+    stepExpedition(m, at);
     stepLoadout(m, at);
     stepRegionalTrait(m, at);
     stepBossMove(m, at);
@@ -166,7 +170,7 @@ export function stepBattle(m, at) {
     }
 }
 export function finish(m, at) {
-    let f = victoryLoot(foe(m.i),m.gear);
+    let f = battleSpoils(m.i,m.gear,m.expedition);
     if (m.result === 'win') {
         s.ore += f.ore;
         s.aether += f.aether;
@@ -174,7 +178,7 @@ export function finish(m, at) {
         s.xp += 30 + m.i * 10;
         s.kills++;
         awardCore(m);
-        if (!m.challenge) {
+        if (!m.expedition && !m.challenge) {
             s.battleSeconds = s.battleSeconds * .7 + (at - m.start) / 1000 * .3;
             if (!m.commandUsed) s.farmResults[m.i] = 'win';
             if (!m.commandUsed && s.assistedFarms.includes(m.i))
@@ -193,13 +197,14 @@ export function finish(m, at) {
     }
     else {
         s.losses++;
-        if (!m.challenge && !m.commandUsed) s.farmResults[m.i] = 'loss';
-        if (!m.challenge && s.sector > 0)
+        if (!m.expedition && !m.challenge && !m.commandUsed) s.farmResults[m.i] = 'loss';
+        if (!m.expedition && !m.challenge && s.sector > 0)
             s.sector--;
         say((m.challenge ? 'Challenge failed.' : 'Defeat.') + ' Fleet repaired. ' +
             (s.queued ? 'Preparing the queued challenge.' : 'Auto-farming Sector ' + ((s.farmTarget ?? s.sector) + 1) + '.'));
     }
     recordBattle(m);
+    settleExpedition(m);
     resolveSignal(m, at);
     let challenge = !!s.queued;
     let target = Number.isInteger(s.challengeTarget) ? s.challengeTarget : s.highest + 1;
@@ -209,7 +214,9 @@ export function finish(m, at) {
         s.sector = s.farmTarget;
         s.farmTarget = null;
     }
-    startBattle(at, challenge && target > s.highest, target);
+    const side = !challenge && s.expeditionTarget <= s.highest ? expeditionAt(s.expeditionTarget) : null;
+    s.expeditionTarget = null;
+    startBattle(at, challenge && target > s.highest, target, side);
 }
 
 function stepLoadout(m, at) {

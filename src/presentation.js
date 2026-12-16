@@ -1,7 +1,7 @@
 import { s, clock } from './state.js?v=9.6.1';
 import { $ } from './dom.js?v=9.6.1';
-import { liveRate } from './timeline.js?v=9.6.1-workshop';
-import { cores, coreStrength } from './loadout.js';
+import { liveRate } from './timeline.js?v=9.6.1-galaxy';
+import { cores, coreStrength } from './loadout.js?v=9.6.1-galaxy';
 import { unlockAudio, updateVolume, sound } from './audio.js';
 
 export function bindPresentation(act) {

@@ -29,6 +29,13 @@ function lootRoll(seed) {
 
 export function awardCore(battle, random = lootRoll(battle.start ^ battle.i)) {
     const ranks = s.cores;
+    if (battle.expedition?.region === 5) {
+        if (ranks.arc >= 3) { battle.overflowCore = true; return; }
+        ranks.arc = (ranks.arc || 0) + 1;
+        s.core ||= 'arc';
+        s.discovery = { at:battle.end, key:'arc', sector:battle.i+1, rank:ranks.arc };
+        return;
+    }
     if (!battle.boss && Object.keys(ranks).length && random() >= .15) return;
     const pool = Object.keys(cores).filter(key => (key !== 'arc' || battle.boss || ranks.arc) && (ranks[key] || 0) < 3);
     if (!pool.length) return;
