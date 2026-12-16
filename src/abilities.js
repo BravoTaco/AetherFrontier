@@ -13,11 +13,14 @@ export function ability(k, now) {
     let cd = { boost: 22000, brace: 20000, barrage: 28000 }[k];
     const buff = commandBuffs();
     s.cooldowns[k] = now + Math.round(cd * buff.cooldown);
+    applyCommand(m,k,now,buff,say);
+}
+export function applyCommand(m,k,now,buff,notify) {
     m.commandUsed = true;
     if (k === 'boost') {
         m.boostUntil = now + 5000;
         m.overchargeMultiplier = buff.overcharge;
-        say('Weapons overcharged for 5 seconds.');
+        notify('Weapons overcharged for 5 seconds.');
     }
     else if (k === 'brace') {
         m.braceUntil = now + 5000;
@@ -26,7 +29,7 @@ export function ability(k, now) {
             a.shield = Math.min(a.maxShield, a.shield + a.maxShield * buff.restore);
             if (a.shield > before) m.events.push({ kind: 'shieldRestore', b: a.id, at: now, shieldBefore: before, shieldAfter: a.shield });
         }
-        say('Shields restored; incoming damage reduced for 5 seconds.');
+        notify('Shields restored; incoming damage reduced for 5 seconds.');
     }
     else {
         let a = alive(m.allies)[0];
@@ -34,6 +37,6 @@ export function ability(k, now) {
         if (a)
             for (let b of targets)
                 launch(m, a, b, power() * buff.barrage / targets.length, now, 'barrage', m.next + STEP);
-        say(disruptBossSurge(m, now) ? 'Orbital Barrage disrupted the corruption surge.' : 'Orbital barrage deployed.');
+        notify(disruptBossSurge(m, now) ? 'Orbital Barrage disrupted the corruption surge.' : 'Orbital barrage deployed.');
     }
 }

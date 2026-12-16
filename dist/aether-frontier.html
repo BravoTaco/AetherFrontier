@@ -1237,6 +1237,12 @@ button.shortfall:disabled {
 @media(min-height:600px) {
  .battle-view:not(.cinema-expanded) .scene:not(.is-tactical) { max-height:clamp(154px,calc(100dvh - 470px),440px); }
 }
+.farm-policy { display:grid; gap:8px; margin:10px 0; font-size:13px; }
+.farm-policy select { display:block; width:100%; margin-top:5px; }
+.farm-policy small { line-height:1.45; color:#b1c3d7; }
+#farmChain,#socketBalance { color:var(--cyan); font-size:12px; }
+.socket-options:not([hidden]) { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
+.socket-options [aria-pressed=true] { border-color:#ffcf73; color:#ffcf73; }
 
 </style>
  </head>
@@ -1601,7 +1607,7 @@ button.shortfall:disabled {
        </b>
       </div>
       <small>
-       Combat loot arrives in bursts; average rates are estimates.
+       Estimated per second at 1× using farm rewards, equipment and recent battle duration. Assumes victory.
       </small>
       <div class="eco-controls">
        <button aria-pressed="true" id="refineryToggle">
@@ -1620,7 +1626,8 @@ button.shortfall:disabled {
       Industrial upgrades
      </h3>
      <label class="batch-control">Purchase quantity <select id="industryBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
-     <p class="note">Every five drones, refineries or beacons add 25% to that production line without extra inputs.</p><strong id="industryBoost"></strong>
+     <p class="note">Building rates below are base values. Every five drones, refineries or beacons add 25% to that production line without extra inputs.</p><strong id="industryBoost"></strong>
+     <p class="note" id="tierInfo"></p>
      <div class="upgrade-list">
       <article class="upgrade">
        <div class="upgrade-symbol">
@@ -1717,6 +1724,8 @@ button.shortfall:disabled {
       <summary>Workshop <b id="alloyCount"></b></summary>
       <p>Wins grant 1 alloy, or 3 for bosses. Bosses always drop a module. Other wins have a 10% chance. Craft successive copies for 10, 20, 40, 80 and 160 alloy. Fuse one spare per rank up to rank 5, or recycle a spare for 4 alloy.</p>
       <p id="forgeDrop"></p>
+      <p>Rank 5 evolution costs 40 alloy, 1 boss blueprint and 3 fragments. From Sector 20, bosses drop blueprints and expeditions and elite patrols drop fragments. Switch legendary bonuses freely after unlocking.</p>
+      <strong id="socketBalance"></strong>
       <div id="rack"></div>
       <p id="gearStatus"></p>
       <div id="moduleTabs" role="group" aria-label="Equipment slot"></div>
@@ -1734,6 +1743,7 @@ button.shortfall:disabled {
      <h3 class="list-heading">
       Fleet construction
      </h3>
+     <p class="note" id="mastery"></p>
      <label class="batch-control">Purchase quantity <select id="shipBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
      <div class="ship-list">
       <article class="ship-upgrade">
@@ -1751,7 +1761,7 @@ button.shortfall:disabled {
          Interceptor
         </h3>
         <small>
-         <span id="fighterPowerGain"></span> · Fast strafing
+         <span id="fighterPowerGain"></span> · Sector 20+ takes 25% less direct fire
         </small>
        </div>
        <button data-buy="fighter">
@@ -1772,7 +1782,7 @@ button.shortfall:disabled {
          Frigate
         </h3>
         <small>
-         <span id="frigatePowerGain"></span> · Mobile assault
+         <span id="frigatePowerGain"></span> · Sector 20+ deals 45% more against shielded targets
         </small>
        </div>
        <button data-buy="frigate">
@@ -1814,7 +1824,7 @@ button.shortfall:disabled {
         </span>
        </strong>
        <small>
-        +12% compounded fleet power
+        +12% per level through 12, then +9%
        </small>
        <small id="researchGain">
        </small>
@@ -1877,6 +1887,16 @@ button.shortfall:disabled {
        <label for="farmSector">Farm unlocked sector</label>
        <select id="farmSector"></select>
        <button id="setFarm">Queue farm</button>
+      </div>
+      <div class="farm-policy">
+       <label>After challenge wins <select id="farmMode">
+        <option value="boss">Safe after assisted bosses</option><option value="newest">Newest sector</option>
+        <option value="proven">Highest proven sector</option><option value="yield">Best proven base loot/sec</option>
+       </select></label>
+       <small>Proven means an automatic victory. Best yield compares total ore, aether and credits per second before streak bonuses.</small>
+       <label><input type="checkbox" id="patrolToggle"> Elite patrol after every four regular farm wins</label>
+       <small>Sector 20+ · Each farm win adds 5% loot up to 25%. Elite patrols have 20% more power and add 75% loot and a fragment. Defeat resets the streak.</small>
+       <b id="farmChain"></b>
       </div>
       <small id="farmHistory" class="note"></small>
      </div>
@@ -2113,7 +2133,7 @@ const clock = { last: 0, saved: 0 };
 // ===== src/dom.js =====
 // Shared DOM access and display helpers.
 const $ = id => document.getElementById(id);
-const fmt = n => n >= 1000000 ? (n / 1000000).toFixed(1) + 'm' : n >= 10000 ? (n / 1000).toFixed(1) + 'k' : Math.floor(n).toLocaleString('en-US');
+const fmt = n => formatCostValue(Math.floor(n));
 const compactPrice = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 function formatCostValue(amount) {
     if (amount < 1000 || !Number.isFinite(amount))
@@ -2156,7 +2176,11 @@ function enemyPlan(i) {
 // Resource costs and production. No DOM or rendering dependencies.
 
 
-const costs = (k, rank = s[k]) => catalog[k].slice(0, 3).map(n => n ? Math.ceil(n * catalog[k][3] ** rank) : 0);
+function costs(k, rank=s[k]) {
+    const [limit,late] = { fighter:[12,1.065], frigate:[8,1.105] }[k] || [Infinity,1];
+    const scale=catalog[k][3]**Math.min(limit,rank)*late**Math.max(0,rank-limit);
+    return catalog[k].slice(0,3).map(n=>n?Math.ceil(n*scale):0);
+}
 const can = c => s.ore + 1e-8 >= c[0] && s.aether + 1e-8 >= c[1] && s.credits + 1e-8 >= c[2];
 function batchQuote(priceAt, selection, limit = Infinity) {
     const max = selection === 'max';
@@ -2185,12 +2209,20 @@ function pay(c) {
     s.aether -= c[1];
     s.credits -= c[2];
 }
+const industrialTiers = [
+    ['Local extraction',1],['Mining platforms',2],['Orbital refineries',6],
+    ['Quantum extractors',24],['Dimensional trade',96]
+];
+function industryTier() {
+    return industrialTiers[Math.min(4,Math.floor((s.highest+1)/10))];
+}
 function rates() {
-    let oreIn = s.drone * 2 * (1 + s.laser * .1) * milestone(s.drone);
-    let oreDemand = s.refineryOn ? s.refinery * 3 : 0;
+    const scale=industryTier()[1];
+    let oreIn = scale * s.drone * 2 * (1 + s.laser * .1) * milestone(s.drone);
+    let oreDemand = s.refineryOn ? scale * s.refinery * 3 : 0;
     let oreOut = s.ore > 1e-7 ? oreDemand : Math.min(oreDemand, oreIn);
     let aeIn = oreOut / 3 * milestone(s.refinery);
-    let aeDemand = s.tradeOn ? s.trade * .75 : 0;
+    let aeDemand = s.tradeOn ? scale * s.trade * .75 : 0;
     let aeOut = s.aether > 1e-7 ? aeDemand : Math.min(aeDemand, aeIn);
     return { oreIn, oreOut, oreDemand, aeIn, aeOut, aeDemand, crIn: aeOut * 6 * milestone(s.trade) };
 }
@@ -2257,6 +2289,8 @@ function moduleStats() {
         if (!id) continue;
         const [,,set,stat,value] = modules[id];
         stats[stat] += value * w.ranks[id];
+        const socket=w.sockets?.[id];
+        if (socket) stats[socket] += socketBonuses[socket];
         if (relicTraits[id]) stats[id] = true;
         sets.push(set);
     }
@@ -2283,6 +2317,18 @@ function receiveModule(id) {
     const w = workshop();
     if (!w.ranks[id]) w.ranks[id] = 1;
     else w.spares[id] = (w.spares[id] || 0) + 1;
+}
+const socketBonuses = {damage:6, durability:7, loot:20};
+function socketModule(id,stat) {
+    const w=workshop();
+    if (!Object.hasOwn(socketBonuses,stat) || w.ranks[id]!==5) return false;
+    w.sockets ??= {};
+    if (!w.sockets[id]) {
+        if (!(w.blueprints>=1 && w.fragments>=3 && w.alloy>=40)) return false;
+        w.blueprints--; w.fragments-=3; w.alloy-=40;
+    }
+    w.sockets[id]=stat;
+    return true;
 }
 const maxModuleRank = 5;
 function craftPrice(id) {
@@ -2319,6 +2365,10 @@ function recordBattle(m) {
         if (!m.commandUsed) p.silent++;
     }
     const w = workshop();
+    if (m.i>=19) {
+        if (m.boss) w.blueprints=(w.blueprints||0)+1;
+        if (m.expedition || m.patrol?.elite) w.fragments=(w.fragments||0)+(m.expedition?.elite?3:1);
+    }
     w.alloy += m.boss ? 3 : 1;
     // Stable drops for saved and replayed battles.
     const roll = Math.imul(m.start ^ (m.start >>> 16) ^ s.kills, 0x85ebca6b) >>> 0;
@@ -2366,7 +2416,56 @@ function claimGoal(id) {
 }
 
 
+// ===== src/farming.js =====
+
+
+
+function farmPlan(i) {
+    const streak = s.farmChain?.i === i ? s.farmChain.wins : 0;
+    const elite = !!s.elitePatrols && i>=19 && streak%5===4;
+    return { elite, bonus: (i>=19 ? Math.min(25,streak*5) : 0) + (elite ? 75 : 0) };
+}
+function farmSeconds(i) {
+    return s.farmTimes?.[i] || Math.max(8,s.battleSeconds);
+}
+function farmLoot(i, gear, plan) {
+    const reward = victoryLoot(foe(i),gear);
+    if (!plan) return reward;
+    if (plan.elite) reward.power=Math.ceil(reward.power*1.2);
+    for (const key of ['ore','aether','credits']) reward[key]+=Math.floor(reward[key]*plan.bonus/100);
+    return reward;
+}
+function settleFarm(m,at) {
+    const win=m.result==='win';
+    const wins=s.farmChain?.i===m.i?s.farmChain.wins:0;
+    s.farmChain={i:m.i,wins:win?wins+1:0};
+    if (m.patrol?.elite) return;
+    if (m.commandUsed) return;
+    s.farmResults[m.i]=win?'win':'loss';
+    if (win) {
+        s.farmTimes ??= {};
+        const seconds=Math.max(8,(at-m.start)/1000);
+        s.farmTimes[m.i]=(s.farmTimes[m.i] || seconds)*.7+seconds*.3;
+        s.assistedFarms=s.assistedFarms.filter(i=>i!==m.i);
+    }
+}
+function preferredFarm(m) {
+    const mode=s.farmMode || 'boss';
+    if (mode==='newest' || (mode==='boss' && !(m.boss && m.commandUsed))) return m.i;
+    const proven=Object.keys(s.farmResults).map(Number).filter(i=>i<=s.highest && s.farmResults[i]==='win');
+    if (!proven.length) return s.sector;
+    if (mode!=='yield') return Math.max(...proven);
+    const gear=moduleStats();
+    const score=i=>{
+        const f=victoryLoot(foe(i),gear);
+        return (f.ore+f.aether+f.credits)/farmSeconds(i);
+    };
+    return proven.reduce((a,b)=>score(b)>score(a)?b:a);
+}
+
+
 // ===== src/exploration.js =====
+
 
 
 
@@ -2392,7 +2491,8 @@ function queueExpedition(i,elite=false) {
     s.eliteRoute=elite;
     return true;
 }
-function battleSpoils(i,gear,expedition) {
+function battleSpoils(i,gear,expedition,patrol) {
+    if (patrol) return farmLoot(i,gear,patrol);
     const reward = victoryLoot(foe(i),gear);
     if (expedition) {
         reward[expedition.resource] *= expedition.multiplier;
@@ -2645,7 +2745,9 @@ function commandBuffs(rank = techRank('potency'), cooldown = techRank('cooldown'
 const basePower = (roster = s) => 10 + roster.fighter * 12 + roster.frigate * 45 + roster.dread * 180;
 // Legacy research defines the unmodified fleet budget; new bonuses are
 // applied after normalization, so the normalization cannot cancel them.
-const legacyPower = (rank = s.research, roster = s) => Math.floor(basePower(roster) * 1.12 ** rank);
+const engineeringScale = rank => 1.12 ** Math.min(rank,12) * 1.09 ** Math.max(0,rank-12);
+const mastery = roster => Math.min(10,Math.floor(roster.fighter/10))*2 + Math.min(10,Math.floor(roster.frigate/5))*2;
+const legacyPower = (rank = s.research, roster = s) => Math.floor(basePower(roster) * engineeringScale(rank) * (1+mastery(roster)/100));
 function powerAt(rank = s.research, ranks = s.tech, roster = s) {
     const stats = moduleStats();
     let hp = 0, buffedHp = 0, dps = 0, buffedDps = 0;
@@ -2908,6 +3010,7 @@ function stepRegionalTrait(m, at) {
 
 
 
+
 // Battle lifecycle, targeting, projectile scheduling and damage resolution.
 
 
@@ -2930,14 +3033,20 @@ function scheduleOpeningFire(units, at, sector) {
     }
 }
 function startBattle(at, challenge = false, target = null, expedition = null) {
+    s.mission = createBattle(at,challenge,target,expedition);
+    if (s.mission.contract) s.signal = null;
+}
+function createBattle(at,challenge,target,expedition) {
     let i = expedition ? expedition.i : challenge ? (Number.isInteger(target) ? target : s.highest + 1) : s.sector;
     let boss = (i + 1) % 5 === 0;
-    let mult = 1.12 ** s.research;
+    const mult = engineeringScale(s.research);
+    const patrol = challenge || expedition ? null : farmPlan(i);
     let allies = [unit('flagship', 1, 0, false, mult)];
     for (let [key, type, limit] of [['fighter', 'fighter', 14], ['frigate', 'frigate', 10], ['dread', 'dread', 6]])
         for (let w of group(s[key], limit))
             allies.push(unit(type, w, allies.length, false, mult));
     let ep = expedition?.power ?? foe(i).power * (i === 0 ? .68 : 1);
+    if (patrol?.elite) ep=Math.ceil(ep*1.2);
     let enemies = hostileFleet(i, ep);
     normalizeFleet(allies, legacyPower());
     const gear = moduleStats();
@@ -2946,8 +3055,7 @@ function startBattle(at, challenge = false, target = null, expedition = null) {
     scheduleOpeningFire(allies, at, i);
     scheduleOpeningFire(enemies, at, i);
     const contract = challenge && s.signal?.accepted ? s.signal : null;
-    if (contract) s.signal = null;
-    s.mission = { expedition, gear, contract, build: deployedBuild(), i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
+    return { patrol, expedition, gear, contract, build: deployedBuild(), i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
 }
 function damage(m, a, b, amount, at, kind, splash = false) {
     if (b.hp <= 0 || amount <= 0)
@@ -3070,13 +3178,16 @@ function stepBattle(m, at) {
         let n = Math.floor((at - m.start) / 500) + (+a.id.slice(1)) * 7 + m.i * 3 + (friendly ? 0 : 5);
         let crit = n % 11 === 0;
         let d = a.damage * (crit ? 1.25 : 1) * (friendly && at < m.boostUntil ? (m.overchargeMultiplier ?? 1.65) : 1) * (!friendly && m.phase === 2 ? 1.15 : 1) * (!friendly && at < m.braceUntil ? .55 : 1) * (.65 + .35 * a.hp / a.maxHp);
+        if (m.i>=19 && friendly && a.type==='frigate' && b.shield>0) d*=1.45;
+        if (m.i>=19 && !friendly && b.type==='fighter') d*=.75;
         const factor = buildMultiplier(m, a, b, at, crit);
         launch(m, a, b, d * factor * bossShotMultiplier(m, a, b, at, s.stance), at, crit ? 'crit' : a.type);
         a.next = at + a.cd;
     }
 }
 function finish(m, at) {
-    let f = battleSpoils(m.i,m.gear,m.expedition);
+    let f = battleSpoils(m.i,m.gear,m.expedition,m.patrol);
+    if (!m.expedition && !m.challenge) settleFarm(m,at);
     if (m.result === 'win') {
         s.ore += f.ore;
         s.aether += f.aether;
@@ -3086,25 +3197,21 @@ function finish(m, at) {
         awardCore(m);
         if (!m.expedition && !m.challenge) {
             s.battleSeconds = s.battleSeconds * .7 + (at - m.start) / 1000 * .3;
-            if (!m.commandUsed) s.farmResults[m.i] = 'win';
-            if (!m.commandUsed && s.assistedFarms.includes(m.i))
-                s.assistedFarms = s.assistedFarms.filter(i => i !== m.i);
         }
         if (m.challenge) {
-            s.sector = m.i;
+            s.sector = preferredFarm(m);
             s.highest = Math.max(s.highest, m.i);
             s.unlocked = s.highest;
-            if (m.commandUsed)
+            if (m.commandUsed && !s.assistedFarms.includes(m.i))
                 s.assistedFarms.push(m.i);
-            say('CHALLENGE WON · Sector ' + (s.sector + 1) + ' unlocked. +' + fmt(f.ore) + ' ore · +' + fmt(f.aether) + ' Aether · +' + fmt(f.credits) + ' credits · +' + fmt(30 + m.i * 10) + ' XP' + (m.commandUsed ? ' · Auto-farming may need a stronger fleet.' : ''));
+            say('CHALLENGE WON · Sector ' + (m.i + 1) + ' unlocked. +' + fmt(f.ore) + ' ore · +' + fmt(f.aether) + ' Aether · +' + fmt(f.credits) + ' credits · +' + fmt(30 + m.i * 10) + ' XP' + ' · Farming Sector ' + (s.sector+1));
         }
         else
             say('Victory! +' + fmt(f.ore) + ' ore · +' + fmt(f.aether) + ' Aether · +' + fmt(f.credits) + ' credits · +' + fmt(30 + m.i * 10) + ' XP');
     }
     else {
         s.losses++;
-        if (!m.expedition && !m.challenge && !m.commandUsed) s.farmResults[m.i] = 'loss';
-        if (!m.expedition && !m.challenge && s.sector > 0)
+        if (!m.expedition && !m.challenge && !m.patrol?.elite && s.sector > 0)
             s.sector--;
         say((m.challenge ? 'Challenge failed.' : 'Defeat.') + ' Fleet repaired. ' +
             (s.queued ? 'Preparing the queued challenge.' : 'Auto-farming Sector ' + ((s.farmTarget ?? s.sector) + 1) + '.'));
@@ -3331,6 +3438,79 @@ function playBattleSounds(m, since, discovery) {
 }
 
 
+// ===== src/abilities.js =====
+// Commander abilities and cooldowns.
+
+
+
+
+
+
+
+function ability(k, now) {
+    let m = s.mission;
+    if (!m || m.result || now < (s.cooldowns[k] || 0))
+        return;
+    let cd = { boost: 22000, brace: 20000, barrage: 28000 }[k];
+    const buff = commandBuffs();
+    s.cooldowns[k] = now + Math.round(cd * buff.cooldown);
+    applyCommand(m,k,now,buff,say);
+}
+function applyCommand(m,k,now,buff,notify) {
+    m.commandUsed = true;
+    if (k === 'boost') {
+        m.boostUntil = now + 5000;
+        m.overchargeMultiplier = buff.overcharge;
+        notify('Weapons overcharged for 5 seconds.');
+    }
+    else if (k === 'brace') {
+        m.braceUntil = now + 5000;
+        for (let a of alive(m.allies)) {
+            const before = a.shield;
+            a.shield = Math.min(a.maxShield, a.shield + a.maxShield * buff.restore);
+            if (a.shield > before) m.events.push({ kind: 'shieldRestore', b: a.id, at: now, shieldBefore: before, shieldAfter: a.shield });
+        }
+        notify('Shields restored; incoming damage reduced for 5 seconds.');
+    }
+    else {
+        let a = alive(m.allies)[0];
+        let targets = alive(m.enemies);
+        if (a)
+            for (let b of targets)
+                launch(m, a, b, power() * buff.barrage / targets.length, now, 'barrage', m.next + STEP);
+        notify(disruptBossSurge(m, now) ? 'Orbital Barrage disrupted the corruption surge.' : 'Orbital barrage deployed.');
+    }
+}
+
+
+// ===== src/forecast.js =====
+
+
+
+
+
+// Run a detached battle without settling rewards, consuming a contract or changing cooldowns.
+function forecastRoute(event,active) {
+    const m=createBattle(100000,false,null,event);
+    const buff=commandBuffs();
+    const used=new Set();
+    while (!m.result) {
+        const at=m.next;
+        stepBattle(m,at);
+        m.next+=STEP;
+        if (!active || m.result) continue;
+        for (const [key,ready] of [['boost',true],['brace',health(m.allies)<.75],['barrage',health(m.enemies)<.7]]) {
+            if (ready && !used.has(key)) {
+                applyCommand(m,key,at,buff,()=>{});
+                used.add(key);
+            }
+        }
+    }
+    const risk=m.result==='win' ? health(m.allies)>.35?0:1 : health(m.enemies)<.2?2:3;
+    return {risk,label:['Favorable','Close win','Close loss','Overwhelming'][risk]};
+}
+
+
 // ===== src/graphics/math.js =====
 // Canvas coordinates, interpolation and deterministic random numbers.
 const W = 480;
@@ -3543,6 +3723,7 @@ function background(i, bc, frameMs, quality) {
 
 
 
+
 const positionsChart = [[10,24],[30,15],[50,23],[70,15],[90,26],[90,74],[70,85],[50,77],[30,85],[10,74],[30,49],[69,51]];
 const chartOffset = j => j===10 ? 2 : j===11 ? 7 : j;
 let chart, pick, branch, chartState, chartKey, zoom=1;
@@ -3641,7 +3822,7 @@ function renderGalaxy() {
         zoomChart(1);
     }
     const first=chart*10, next=recommended(), m=s.mission;
-    const key=[$('eliteRoute').checked,chart,pick,branch,m.i,m.challenge,!!m.expedition,s.highest,s.sector,s.queued,s.challengeTarget,s.farmTarget,s.expeditionTarget,next,power(),!!s.signal,s.signal?.accepted,s.expeditionReport,JSON.stringify(s.explored),JSON.stringify(s.workshop?.slots),JSON.stringify(s.workshop?.ranks)].join('|');
+    const key=[s.doctrine,s.core,s.cores[s.core],s.stance,s.tech.potency,JSON.stringify(s.workshop?.sockets),$('eliteRoute').checked,chart,pick,branch,m.i,m.challenge,m.patrol?.bonus,JSON.stringify(m.gear),!!m.expedition,s.highest,s.sector,s.queued,s.challengeTarget,s.farmTarget,s.expeditionTarget,next,power(),!!s.signal,s.signal?.accepted,s.expeditionReport,JSON.stringify(s.explored),JSON.stringify(s.workshop?.slots),JSON.stringify(s.workshop?.ranks)].join('|');
     if (key===chartKey) return;
     chartKey=key;
     if ($('sectorMap').dataset.chart!==String(chart)) {
@@ -3682,7 +3863,8 @@ function renderGalaxy() {
     $('eliteChoice').hidden=!branch||!open;
     $('eliteRoute').disabled=s.expeditionTarget!=null||!!m.expedition;
     if (event) $('elitePrize').textContent='Elite · +50% enemy power · '+(event.region%2?'Ion Ward':'Arc Battery');
-    const loot=battleSpoils(pick,moduleStats(),event);
+    const currentFarm=!branch && !m.expedition && !m.challenge && m.i===pick;
+    const loot=currentFarm ? battleSpoils(pick,m.gear,null,m.patrol) : battleSpoils(pick,moduleStats(),event);
     const fmtN=formatCostValue;
     const ratio=power()/loot.power;
     const risk=ratio>=1.25?0:ratio>=1?1:ratio>=.8?2:3;
@@ -3691,9 +3873,14 @@ function renderGalaxy() {
     rating.dataset.risk=risk;
     rating.textContent=['Favorable','Contested','Dangerous','Overwhelming'][risk]+' · Fleet '+Math.round(ratio*100)+'% of enemy power';
     $('mapWindow').classList.toggle('surveying',branch);
-    $('systemName').textContent=hidden?'Unknown signal':(event?.name || foe(pick).name)+' · S'+(pick+1);
+    if (event && open) {
+        const auto=forecastRoute(event,false), active=forecastRoute(event,true);
+        rating.textContent='Auto · '+auto.label+' / Commands · '+active.label+' · '+Math.round(ratio*100)+'% power';
+        rating.dataset.risk=auto.risk;
+    }
+    $('systemName').textContent=hidden?'Unknown signal':(currentFarm && m.patrol?.elite?'Elite patrol':event?.name || foe(pick).name)+' · S'+(pick+1);
     $('systemIntel').textContent=hidden?'Unlock Sector '+(pick+1)+' to identify this route.':event?
-        event.hazard+' '+event.multiplier+'× '+event.resource+'. '+(s.explored?.[pick]?'Cleared '+s.explored[pick]+' times.':'First win +'+event.bonus+' alloy.')+' Return to farm after one battle.':
+        event.hazard+' Forecast assumes ready abilities. '+event.multiplier+'× '+event.resource+'. '+(s.explored?.[pick]?'Cleared '+s.explored[pick]+' times.':'First win +'+event.bonus+' alloy.')+' Return to farm after one battle.':
         regionalTrait(pick) || (open?'Available for farming.':pick<=next?'Available to challenge.':'Advance through earlier sectors first.');
     $('systemRewards').textContent=hidden?'':fmtN(loot.power)+' power · '+fmtN(loot.ore)+' ore · '+fmtN(loot.aether)+' ae · '+fmtN(loot.credits)+' cr';
     const cancel=branch&&s.expeditionTarget===pick;
@@ -3771,6 +3958,20 @@ function bindProgression(act) {
             });
             row.querySelector('footer').append(button);
         }
+        const sockets=document.createElement('div');
+        sockets.className='socket-options';
+        for (const [stat,value] of Object.entries(socketBonuses)) {
+            const button=document.createElement('button');
+            button.textContent='+'+value+'% '+statLabels[stat];
+            button.onclick=()=>act(()=>{
+                if (socketModule(id,stat)) {
+                    $('forgeMessage').textContent=name+' · Legendary '+statLabels[stat]+' bonus selected';
+                    sound('legend');
+                }
+            });
+            sockets.append(button);
+        }
+        row.append(sockets);
         $('recipes').append(row);
     }
     $('forge').ontoggle = $('goals').ontoggle = renderProgression;
@@ -3778,8 +3979,9 @@ function bindProgression(act) {
 
 function renderForge(w) {
     const gear = moduleStats();
+    $('socketBalance').textContent=(w.blueprints||0)+' blueprints · '+(w.fragments||0)+' fragments';
     const deployed = s.mission.gear;
-    const pending = deployed ? Object.keys(gear).some(key => gear[key] !== deployed[key]) : w.slots.some(Boolean);
+    const pending = deployed ? [...new Set([...Object.keys(gear),...Object.keys(deployed)])].some(key => gear[key] !== deployed[key]) : w.slots.some(Boolean);
     $('forgeDrop').textContent = w.latest ? 'Latest drop · '+modules[w.latest.id][0]+' · '+equipmentSlots[modules[w.latest.id][1]]+' · Sector '+w.latest.sector : 'Win a battle to recover your first module.';
     $('rack').textContent = ['Reactor · '+(cores[s.core]?.[0] || 'Empty'), ...w.slots.map((id,i)=>equipmentSlots[i]+' · '+(id ? modules[id][0]+' R'+w.ranks[id] : 'Empty'))].join('\n');
     const setNote = gear.set ? gear.set+' set · +'+equipmentSets[gear.set][1]+'% '+statLabels[equipmentSets[gear.set][0]] : 'Match three modules for a set bonus';
@@ -3792,8 +3994,16 @@ function renderForge(w) {
         const rank = w.ranks[id] || 0, spare = w.spares[id] || 0;
         const equipped = w.slots[slot]===id;
         row.classList.toggle('installed',equipped);
-        row.querySelector('b').textContent = name+(equipped?' · Equipped':'');
+        row.querySelector('b').textContent = (w.sockets?.[id]?'✦ Legendary ':'')+name+(equipped?' · Equipped':'');
         row.querySelector('div').textContent = (rank?'R'+rank+'/'+maxModuleRank:'Blueprint')+' · +'+amount*(rank||1)+'% '+statLabels[stat]+(rank && rank<maxModuleRank?' → '+amount*(rank+1)+'%':'')+' · '+spare+' spare';
+        const socketPanel=row.querySelector('.socket-options');
+        socketPanel.hidden=rank!==maxModuleRank;
+        const selected=w.sockets?.[id];
+        Object.keys(socketBonuses).forEach((stat,i)=>{
+            const b=socketPanel.children[i];
+            b.disabled=!selected && !(w.blueprints>=1 && w.fragments>=3 && w.alloy>=40);
+            b.setAttribute('aria-pressed',String(selected===stat));
+        });
         const [equip,craft,fuse,recycle] = row.querySelectorAll('button');
         equip.hidden = !rank;
         equip.textContent = equipped?'Remove':'Equip';
@@ -4119,12 +4329,13 @@ function visualFormationLayout(type,index,count,total) {
 
 
 
+
 function costText(c) {
     return c.map((n, i) => n ? formatCostValue(n) + ' ' + ['ore', 'ae', 'cr'][i] : '').filter(Boolean).join(' · ');
 }
 function rateText(n) {
     n = Math.round(n * 100) / 100;
-    return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    return (n > 0 ? '+' : n < 0 ? '−' : '') + formatCostValue(Math.abs(n));
 }
 function showRate(id, n, suffix = '') {
     let el = $(id);
@@ -4139,8 +4350,10 @@ function renderEconomy() {
     showRate('oreRate', o, '/s net');
     showRate('aetherRate', a, '/s net');
     showRate('creditRate', r.crIn, '/s net');
-    let f = foe(s.sector);
-    let avg = [f.ore / Math.max(8, s.battleSeconds), f.aether / Math.max(8, s.battleSeconds), f.credits / Math.max(8, s.battleSeconds)];
+    const m=s.mission;
+    const farming=m && !m.challenge && !m.expedition;
+    const f=farmLoot(s.sector,farming ? m.gear : moduleStats(),farming ? m.patrol : farmPlan(s.sector));
+    let avg = [f.ore / farmSeconds(s.sector), f.aether / farmSeconds(s.sector), f.credits / farmSeconds(s.sector)];
     $('combatAvg').textContent = avg.map(rateText).join(' / ');
     $('totalAvg').textContent = [o + avg[0], a + avg[1], r.crIn + avg[2]].map(rateText).join(' / ');
     for (let [k, v] of Object.entries({ oreIn: r.oreIn, oreOut: -r.oreOut, oreNet: o, aeIn: r.aeIn, aeOut: -r.aeOut, aeNet: a, crIn: r.crIn, crOut: 0, crNet: r.crIn }))
@@ -4167,48 +4380,6 @@ function showShortfall(button, cost) {
 }
 
 
-// ===== src/abilities.js =====
-// Commander abilities and cooldowns.
-
-
-
-
-
-
-
-function ability(k, now) {
-    let m = s.mission;
-    if (!m || m.result || now < (s.cooldowns[k] || 0))
-        return;
-    let cd = { boost: 22000, brace: 20000, barrage: 28000 }[k];
-    const buff = commandBuffs();
-    s.cooldowns[k] = now + Math.round(cd * buff.cooldown);
-    m.commandUsed = true;
-    if (k === 'boost') {
-        m.boostUntil = now + 5000;
-        m.overchargeMultiplier = buff.overcharge;
-        say('Weapons overcharged for 5 seconds.');
-    }
-    else if (k === 'brace') {
-        m.braceUntil = now + 5000;
-        for (let a of alive(m.allies)) {
-            const before = a.shield;
-            a.shield = Math.min(a.maxShield, a.shield + a.maxShield * buff.restore);
-            if (a.shield > before) m.events.push({ kind: 'shieldRestore', b: a.id, at: now, shieldBefore: before, shieldAfter: a.shield });
-        }
-        say('Shields restored; incoming damage reduced for 5 seconds.');
-    }
-    else {
-        let a = alive(m.allies)[0];
-        let targets = alive(m.enemies);
-        if (a)
-            for (let b of targets)
-                launch(m, a, b, power() * buff.barrage / targets.length, now, 'barrage', m.next + STEP);
-        say(disruptBossSurge(m, now) ? 'Orbital Barrage disrupted the corruption surge.' : 'Orbital barrage deployed.');
-    }
-}
-
-
 // ===== src/research-ui.js =====
 
 
@@ -4218,7 +4389,6 @@ function ability(k, now) {
 
 
 const researchPercent = n => Number((n * 100).toFixed(2)) + '%';
-const exactPower = n => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
 let lastPurchase = null, purchaseState = null;
 function techEffect(key, rank) {
     const def = researchCatalog[key];
@@ -4231,7 +4401,7 @@ function techEffect(key, rank) {
 }
 function powerMessage(key, gain) {
     if (key === 'cooldown' || key === 'potency') return 'Ability bonus · not included in passive fleet power';
-    if (gain > 0) return '+' + exactPower(gain) + ' fleet power';
+    if (gain > 0) return '+' + formatCostValue(gain) + ' fleet power';
     if (['fighter', 'frigate', 'dread'].includes(key) && !s[key]) return 'Applies when you build this ship class';
     return 'Stat bonus · no whole-point power change at this rank';
 }
@@ -4256,7 +4426,7 @@ function bindResearch(act) {
         purchaseState = s;
         const receipt = $('tech-receipt-' + key);
         receipt.hidden = false;
-        receipt.innerHTML = `<strong>✓ Research complete · rank ${oldRank} → ${rank}</strong><span>${powerMessage(key, gain)}</span><small>${gain > 0 ? exactPower(before) + ' → ' + exactPower(after) + ' power' : techEffect(key, oldRank) + ' → ' + techEffect(key, rank)}</small>`;
+        receipt.innerHTML = `<strong>✓ Research complete · rank ${oldRank} → ${rank}</strong><span>${powerMessage(key, gain)}</span><small>${gain > 0 ? formatCostValue(before) + ' → ' + formatCostValue(after) + ' power' : techEffect(key, oldRank) + ' → ' + techEffect(key, rank)}</small>`;
         pulseResearchCard($('tech-card-' + key));
         pulseResearchCard($('techPowerPanel'));
         say(researchCatalog[key].name + ' · rank ' + rank + ' · ' + powerMessage(key, gain) + '.');
@@ -4270,10 +4440,10 @@ function renderResearch() {
     $('techCredits').textContent = fmt(s.credits);
     const totalRanks = Object.keys(researchCatalog).reduce((n,k) => n + techRank(k), 0);
     $('techTotal').textContent = totalRanks + (totalRanks === 1 ? ' rank unlocked' : ' ranks unlocked');
-    $('techPower').textContent = exactPower(power());
+    $('techPower').textContent = formatCostValue(power());
     $('techLastGain').hidden = !lastPurchase || lastPurchase.gain <= 0;
-    if (lastPurchase && lastPurchase.gain > 0) $('techLastGain').textContent = '+' + exactPower(lastPurchase.gain);
-    $('techPowerSummary').textContent = lastPurchase ? 'Last research: ' + researchCatalog[lastPurchase.key].name + ' · ' + (lastPurchase.gain > 0 ? exactPower(lastPurchase.before) + ' → ' + exactPower(lastPurchase.after) + ' power' : powerMessage(lastPurchase.key, lastPurchase.gain)) : 'Preview the exact power gained by researching each system.';
+    if (lastPurchase && lastPurchase.gain > 0) $('techLastGain').textContent = '+' + formatCostValue(lastPurchase.gain);
+    $('techPowerSummary').textContent = lastPurchase ? 'Last research: ' + researchCatalog[lastPurchase.key].name + ' · ' + (lastPurchase.gain > 0 ? formatCostValue(lastPurchase.before) + ' → ' + formatCostValue(lastPurchase.after) + ' power' : powerMessage(lastPurchase.key, lastPurchase.gain)) : 'Preview the power gained by researching each system.';
     for (const [key, def] of Object.entries(researchCatalog)) {
         const rank = techRank(key), maxed = rank >= def.max;
         const { quantity, cost: [, , credits], affordable } = techQuote(key, $('techBatch').value);
@@ -4284,8 +4454,8 @@ function renderResearch() {
         $('tech-next-' + key).previousElementSibling.textContent = quantity > 1 ? 'Rank ' + (rank + quantity) : 'Next rank';
         $('tech-next-' + key).textContent = maxed ? 'Maximum' : quantity ? techEffect(key, rank + quantity) : '—';
         const { before, after, gain } = researchPowerPreview(key, quantity);
-        $('tech-before-' + key).textContent = exactPower(before);
-        $('tech-after-' + key).textContent = exactPower(after);
+        $('tech-before-' + key).textContent = formatCostValue(before);
+        $('tech-after-' + key).textContent = formatCostValue(after);
         const delta = $('tech-delta-' + key);
         delta.textContent = maxed ? 'Maximum rank reached' : quantity ? powerMessage(key, gain) : 'No affordable ranks';
         delta.classList.toggle('has-gain', !maxed && gain > 0);
@@ -4319,7 +4489,14 @@ function renderResearch() {
 
 let renderedMission = null;
 const batchSize = button => $(button.closest('#industry') ? 'industryBatch' : 'shipBatch').value;
+function powerValue(gain,price) {
+    const efficiency=price.map((cost,i)=>cost ? fmt(Math.round(gain*1000/cost))+' '+['ore','ae','cr'][i] : '').filter(Boolean);
+    return '+'+fmt(gain)+' power · per 1K: '+efficiency.join(' / ');
+}
 function render() {
+    const [tier,scale]=industryTier();
+    $('tierInfo').textContent=tier+' · ×'+scale+' production and processing capacity. Tier upgrades at Sectors 10, 20, 30 and 40.';
+    $('mastery').textContent='Fleet mastery +'+mastery(s)+'% · +2% per 10 interceptors or 5 frigates, up to 20% per class. Efficiency compares power gained per 1K of each resource spent.';
     for (let k of ['ore', 'aether', 'credits'])
         $(k).textContent = fmt(s[k]);
     renderEconomy();
@@ -4344,28 +4521,28 @@ function render() {
     }
     const rosterPower = power();
     $('power').textContent = fmt(rosterPower);
-    const engineering = purchaseQuote('research', $('shipBatch').value).quantity;
-    $('researchGain').textContent = engineering ? '+' + (powerAt(s.research + engineering) - rosterPower).toLocaleString('en-US') + ' fleet power' : 'No affordable levels';
+    const {quantity:engineering,cost:engineeringCost} = purchaseQuote('research', $('shipBatch').value);
+    $('researchGain').textContent = engineering ? powerValue(powerAt(s.research + engineering) - rosterPower,engineeringCost) : 'No affordable levels';
     for (const type of ['fighter', 'frigate', 'dread']) {
-        const {quantity, unlock} = purchaseQuote(type, $('shipBatch').value);
+        const {quantity, unlock, cost} = purchaseQuote(type, $('shipBatch').value);
         const after = powerAt(s.research, s.tech, { ...s, [type]: s[type] + quantity });
-        $(type + 'PowerGain').textContent = unlock ? 'Base cost · ' + costText(costs(type)) : quantity ? '+' + (after - rosterPower).toLocaleString('en-US') + ' fleet power' : 'No affordable ships';
+        $(type + 'PowerGain').textContent = unlock ? 'Base cost · ' + costText(costs(type)) : quantity ? powerValue(after-rosterPower,cost) : 'No affordable ships';
     }
     const ships = 1 + s.fighter + s.frigate + s.dread;
     $('fleetSummary').textContent = fmt(ships) + (ships === 1 ? ' ship' : ' ships') + ' · ' + fmt(rosterPower) + ' power';
     $('visualCount').textContent = 'Up to 31 combat formations · 91 visual spacecraft';
     let m = s.mission;
-    let f = battleSpoils(m.i,m.gear,m.expedition);
+    let f = battleSpoils(m.i,m.gear,m.expedition,m.patrol);
     const pending = ships - m.allies.reduce((count, unit) => count + unit.weight, 0);
     $('pendingShips').hidden = pending <= 0;
     $('pendingShips').textContent = fmt(pending) + (pending === 1 ? ' ship deploys' : ' ships deploy') + ' next battle.';
     $('pendingEngineering').hidden = !m.pendingEngineering;
-    $('sector').textContent = 'Sector ' + ((m?.i ?? s.sector) + 1);
+    $('sector').textContent = (m.patrol?.elite ? 'Elite · S' : 'Sector ') + ((m?.i ?? s.sector) + 1);
     $('highestSector').textContent = String(s.highest + 1).padStart(2, '0');
     renderGalaxy();
-    $('enemy').textContent = (m.expedition ? 'EXPEDITION · ' : m?.challenge ? 'CHALLENGE · ' : 'FARMING · ') + 'Sector ' + ((m?.i ?? s.sector) + 1) + ' · ' + f.name;
+    $('enemy').textContent = (m.patrol?.elite ? 'ELITE PATROL · ' : m.expedition ? 'EXPEDITION · ' : m?.challenge ? 'CHALLENGE · ' : 'FARMING · ') + 'Sector ' + ((m?.i ?? s.sector) + 1) + ' · ' + f.name;
     $('enemyPower').textContent = 'Power ' + fmt(f.power);
-    $('reward').textContent = 'Every battle: ' + fmt(f.ore) + ' ore · ' + fmt(f.aether) + ' ae · ' + fmt(f.credits) + ' cr';
+    $('reward').textContent = 'Victory · ' + fmt(f.ore) + ' ore · ' + fmt(f.aether) + ' ae · ' + fmt(f.credits) + ' cr';
     let target = recommended();
     let n = s.highest + 1;
     const challengeBusy = m.challenge || s.queued || s.expeditionTarget != null;
@@ -4420,6 +4597,9 @@ function render() {
 let farmOptionsHighest = -1;
 let renderedFarm = -1;
 function renderFarmPicker(busy) {
+    $('farmMode').value=s.farmMode||'boss';
+    $('patrolToggle').checked=!!s.elitePatrols;
+    $('farmChain').textContent='Sector '+(s.sector+1)+' · '+fmt(s.farmChain?.i===s.sector?s.farmChain.wins:0)+' farm wins'+(s.mission.patrol?' · +'+s.mission.patrol.bonus+'% loot':'');
     const select = $('farmSector');
     if (farmOptionsHighest !== s.highest) {
         select.innerHTML = Array.from({ length: s.highest + 1 }, (_, i) =>
@@ -4443,7 +4623,7 @@ function renderFarmPicker(busy) {
     const result = s.farmResults[selected];
     const history = result ? 'Last unaided battle at Sector ' + (selected + 1) + ': ' + (result === 'win' ? 'victory.' : 'defeat.') : '';
     $('farmHistory').textContent = [proven, history, s.farmTarget !== null ? 'Next farm · Sector ' + (s.farmTarget + 1) + '.' : ''].filter(Boolean).join(' ');
-    $('combatFarmResult').textContent = proven;
+    $('combatFarmResult').textContent = [proven,$('farmChain').textContent].join(' ');
 }
 function renderStarterGoal(ships) {
     const show = s.highest === 0 && ships === 1;
@@ -4573,6 +4753,14 @@ function bindUI({ tick, save }) {
     $('launch').onclick = () => act(() => queueChallenge(recommended()));
     $('launchNext').onclick = () => act(() => queueChallenge(s.highest + 1));
     $('quickNext').onclick = () => $('launchNext').click();
+    $('farmMode').onchange=()=>{
+        const value=$('farmMode').value;
+        act(()=>s.farmMode=value);
+    };
+    $('patrolToggle').onchange=()=>{
+        const checked=$('patrolToggle').checked;
+        act(()=>s.elitePatrols=checked);
+    };
     $('farmSector').onchange = () => render();
     $('setFarm').onclick = () => {
         const sector = Number($('farmSector').value);
@@ -5973,7 +6161,7 @@ function frame(ms) {
     }
     else if (m.result === 'win' && wall >= m.end - VICTORY_MS && wall < m.end && !positions.some(u => u.hp <= 0 && u.dead && wall - u.dead < 300)) {
         let i = m.i;
-        let f = battleSpoils(i,m.gear,m.expedition);
+        let f = battleSpoils(i,m.gear,m.expedition,m.patrol);
         ctx.save();
         if (finale) {
             const reveal = Math.min(1, (wall - (m.end - VICTORY_MS)) / 320);

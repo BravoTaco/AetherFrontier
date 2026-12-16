@@ -1,3 +1,4 @@
+import { farmLoot } from './farming.js';
 import { s } from './state.js?v=9.6.1';
 import { foe } from './config.js?v=9.6.1';
 import { victoryLoot, workshop, receiveModule, modules } from './progression.js';
@@ -24,7 +25,8 @@ export function queueExpedition(i,elite=false) {
     s.eliteRoute=elite;
     return true;
 }
-export function battleSpoils(i,gear,expedition) {
+export function battleSpoils(i,gear,expedition,patrol) {
+    if (patrol) return farmLoot(i,gear,patrol);
     const reward = victoryLoot(foe(i),gear);
     if (expedition) {
         reward[expedition.resource] *= expedition.multiplier;

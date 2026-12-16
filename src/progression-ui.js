@@ -2,7 +2,7 @@ import { s } from './state.js?v=9.6.1';
 import { $, formatCostValue } from './dom.js?v=9.6.1-compact-prices';
 import { sound } from './audio.js';
 import { cores } from './loadout.js';
-import { relicTraits, maxModuleRank, craftPrice, workshop, orders, medals, modules, equipmentSets, equipmentSlots, statLabels, moduleStats, modifyModule, claimGoal, goalStatus } from './progression.js';
+import { socketModule, socketBonuses, relicTraits, maxModuleRank, craftPrice, workshop, orders, medals, modules, equipmentSets, equipmentSlots, statLabels, moduleStats, modifyModule, claimGoal, goalStatus } from './progression.js';
 
 let selectedSlot = 0, previousReady = new Set(), previousState;
 const goalsList = {...orders,...medals};
@@ -59,6 +59,20 @@ export function bindProgression(act) {
             });
             row.querySelector('footer').append(button);
         }
+        const sockets=document.createElement('div');
+        sockets.className='socket-options';
+        for (const [stat,value] of Object.entries(socketBonuses)) {
+            const button=document.createElement('button');
+            button.textContent='+'+value+'% '+statLabels[stat];
+            button.onclick=()=>act(()=>{
+                if (socketModule(id,stat)) {
+                    $('forgeMessage').textContent=name+' · Legendary '+statLabels[stat]+' bonus selected';
+                    sound('legend');
+                }
+            });
+            sockets.append(button);
+        }
+        row.append(sockets);
         $('recipes').append(row);
     }
     $('forge').ontoggle = $('goals').ontoggle = renderProgression;
@@ -66,8 +80,9 @@ export function bindProgression(act) {
 
 function renderForge(w) {
     const gear = moduleStats();
+    $('socketBalance').textContent=(w.blueprints||0)+' blueprints · '+(w.fragments||0)+' fragments';
     const deployed = s.mission.gear;
-    const pending = deployed ? Object.keys(gear).some(key => gear[key] !== deployed[key]) : w.slots.some(Boolean);
+    const pending = deployed ? [...new Set([...Object.keys(gear),...Object.keys(deployed)])].some(key => gear[key] !== deployed[key]) : w.slots.some(Boolean);
     $('forgeDrop').textContent = w.latest ? 'Latest drop · '+modules[w.latest.id][0]+' · '+equipmentSlots[modules[w.latest.id][1]]+' · Sector '+w.latest.sector : 'Win a battle to recover your first module.';
     $('rack').textContent = ['Reactor · '+(cores[s.core]?.[0] || 'Empty'), ...w.slots.map((id,i)=>equipmentSlots[i]+' · '+(id ? modules[id][0]+' R'+w.ranks[id] : 'Empty'))].join('\n');
     const setNote = gear.set ? gear.set+' set · +'+equipmentSets[gear.set][1]+'% '+statLabels[equipmentSets[gear.set][0]] : 'Match three modules for a set bonus';
@@ -80,8 +95,16 @@ function renderForge(w) {
         const rank = w.ranks[id] || 0, spare = w.spares[id] || 0;
         const equipped = w.slots[slot]===id;
         row.classList.toggle('installed',equipped);
-        row.querySelector('b').textContent = name+(equipped?' · Equipped':'');
+        row.querySelector('b').textContent = (w.sockets?.[id]?'✦ Legendary ':'')+name+(equipped?' · Equipped':'');
         row.querySelector('div').textContent = (rank?'R'+rank+'/'+maxModuleRank:'Blueprint')+' · +'+amount*(rank||1)+'% '+statLabels[stat]+(rank && rank<maxModuleRank?' → '+amount*(rank+1)+'%':'')+' · '+spare+' spare';
+        const socketPanel=row.querySelector('.socket-options');
+        socketPanel.hidden=rank!==maxModuleRank;
+        const selected=w.sockets?.[id];
+        Object.keys(socketBonuses).forEach((stat,i)=>{
+            const b=socketPanel.children[i];
+            b.disabled=!selected && !(w.blueprints>=1 && w.fragments>=3 && w.alloy>=40);
+            b.setAttribute('aria-pressed',String(selected===stat));
+        });
         const [equip,craft,fuse,recycle] = row.querySelectorAll('button');
         equip.hidden = !rank;
         equip.textContent = equipped?'Remove':'Equip';

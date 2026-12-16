@@ -256,7 +256,7 @@ function frame(ms) {
     }
     else if (m.result === 'win' && wall >= m.end - VICTORY_MS && wall < m.end && !positions.some(u => u.hp <= 0 && u.dead && wall - u.dead < 300)) {
         let i = m.i;
-        let f = battleSpoils(i,m.gear,m.expedition);
+        let f = battleSpoils(i,m.gear,m.expedition,m.patrol);
         ctx.save();
         if (finale) {
             const reveal = Math.min(1, (wall - (m.end - VICTORY_MS)) / 320);

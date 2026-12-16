@@ -10,8 +10,8 @@ import { visualFleetCount } from './graphics/visual-fleet.js?v=9.6.1';
 import { s, clock, resetState } from './state.js?v=9.6.1';
 import { $, fmt, say } from './dom.js?v=9.6.1';
 import { foe, enemyPlan } from './config.js?v=9.6.1';
-import { power, powerAt, recommended, level, alive, health } from './fleet.js?v=9.6.1-galaxy';
-import { costs, can, pay, purchaseQuote } from './economy.js?v=9.6.1';
+import { mastery, power, powerAt, recommended, level, alive, health } from './fleet.js?v=9.6.1-galaxy';
+import { industryTier, costs, can, pay, purchaseQuote } from './economy.js?v=9.6.1';
 import { costText, renderEconomy, showShortfall } from './economy-ui.js?v=9.6.1-cues';
 import { startBattle } from './combat.js?v=9.6.1-galaxy';
 import { ability } from './abilities.js?v=9.6.1-galaxy';
@@ -19,7 +19,14 @@ import { bindResearch, renderResearch } from './research-ui.js?v=9.6.1-galaxy';
 import { bossMoveStatus, bossCounter, regionalTrait } from './boss.js?v=9.6.1-signals';
 let renderedMission = null;
 const batchSize = button => $(button.closest('#industry') ? 'industryBatch' : 'shipBatch').value;
+function powerValue(gain,price) {
+    const efficiency=price.map((cost,i)=>cost ? fmt(Math.round(gain*1000/cost))+' '+['ore','ae','cr'][i] : '').filter(Boolean);
+    return '+'+fmt(gain)+' power · per 1K: '+efficiency.join(' / ');
+}
 export function render() {
+    const [tier,scale]=industryTier();
+    $('tierInfo').textContent=tier+' · ×'+scale+' production and processing capacity. Tier upgrades at Sectors 10, 20, 30 and 40.';
+    $('mastery').textContent='Fleet mastery +'+mastery(s)+'% · +2% per 10 interceptors or 5 frigates, up to 20% per class. Efficiency compares power gained per 1K of each resource spent.';
     for (let k of ['ore', 'aether', 'credits'])
         $(k).textContent = fmt(s[k]);
     renderEconomy();
@@ -44,28 +51,28 @@ export function render() {
     }
     const rosterPower = power();
     $('power').textContent = fmt(rosterPower);
-    const engineering = purchaseQuote('research', $('shipBatch').value).quantity;
-    $('researchGain').textContent = engineering ? '+' + (powerAt(s.research + engineering) - rosterPower).toLocaleString('en-US') + ' fleet power' : 'No affordable levels';
+    const {quantity:engineering,cost:engineeringCost} = purchaseQuote('research', $('shipBatch').value);
+    $('researchGain').textContent = engineering ? powerValue(powerAt(s.research + engineering) - rosterPower,engineeringCost) : 'No affordable levels';
     for (const type of ['fighter', 'frigate', 'dread']) {
-        const {quantity, unlock} = purchaseQuote(type, $('shipBatch').value);
+        const {quantity, unlock, cost} = purchaseQuote(type, $('shipBatch').value);
         const after = powerAt(s.research, s.tech, { ...s, [type]: s[type] + quantity });
-        $(type + 'PowerGain').textContent = unlock ? 'Base cost · ' + costText(costs(type)) : quantity ? '+' + (after - rosterPower).toLocaleString('en-US') + ' fleet power' : 'No affordable ships';
+        $(type + 'PowerGain').textContent = unlock ? 'Base cost · ' + costText(costs(type)) : quantity ? powerValue(after-rosterPower,cost) : 'No affordable ships';
     }
     const ships = 1 + s.fighter + s.frigate + s.dread;
     $('fleetSummary').textContent = fmt(ships) + (ships === 1 ? ' ship' : ' ships') + ' · ' + fmt(rosterPower) + ' power';
     $('visualCount').textContent = 'Up to 31 combat formations · 91 visual spacecraft';
     let m = s.mission;
-    let f = battleSpoils(m.i,m.gear,m.expedition);
+    let f = battleSpoils(m.i,m.gear,m.expedition,m.patrol);
     const pending = ships - m.allies.reduce((count, unit) => count + unit.weight, 0);
     $('pendingShips').hidden = pending <= 0;
     $('pendingShips').textContent = fmt(pending) + (pending === 1 ? ' ship deploys' : ' ships deploy') + ' next battle.';
     $('pendingEngineering').hidden = !m.pendingEngineering;
-    $('sector').textContent = 'Sector ' + ((m?.i ?? s.sector) + 1);
+    $('sector').textContent = (m.patrol?.elite ? 'Elite · S' : 'Sector ') + ((m?.i ?? s.sector) + 1);
     $('highestSector').textContent = String(s.highest + 1).padStart(2, '0');
     renderGalaxy();
-    $('enemy').textContent = (m.expedition ? 'EXPEDITION · ' : m?.challenge ? 'CHALLENGE · ' : 'FARMING · ') + 'Sector ' + ((m?.i ?? s.sector) + 1) + ' · ' + f.name;
+    $('enemy').textContent = (m.patrol?.elite ? 'ELITE PATROL · ' : m.expedition ? 'EXPEDITION · ' : m?.challenge ? 'CHALLENGE · ' : 'FARMING · ') + 'Sector ' + ((m?.i ?? s.sector) + 1) + ' · ' + f.name;
     $('enemyPower').textContent = 'Power ' + fmt(f.power);
-    $('reward').textContent = 'Every battle: ' + fmt(f.ore) + ' ore · ' + fmt(f.aether) + ' ae · ' + fmt(f.credits) + ' cr';
+    $('reward').textContent = 'Victory · ' + fmt(f.ore) + ' ore · ' + fmt(f.aether) + ' ae · ' + fmt(f.credits) + ' cr';
     let target = recommended();
     let n = s.highest + 1;
     const challengeBusy = m.challenge || s.queued || s.expeditionTarget != null;
@@ -120,6 +127,9 @@ export function render() {
 let farmOptionsHighest = -1;
 let renderedFarm = -1;
 function renderFarmPicker(busy) {
+    $('farmMode').value=s.farmMode||'boss';
+    $('patrolToggle').checked=!!s.elitePatrols;
+    $('farmChain').textContent='Sector '+(s.sector+1)+' · '+fmt(s.farmChain?.i===s.sector?s.farmChain.wins:0)+' farm wins'+(s.mission.patrol?' · +'+s.mission.patrol.bonus+'% loot':'');
     const select = $('farmSector');
     if (farmOptionsHighest !== s.highest) {
         select.innerHTML = Array.from({ length: s.highest + 1 }, (_, i) =>
@@ -143,7 +153,7 @@ function renderFarmPicker(busy) {
     const result = s.farmResults[selected];
     const history = result ? 'Last unaided battle at Sector ' + (selected + 1) + ': ' + (result === 'win' ? 'victory.' : 'defeat.') : '';
     $('farmHistory').textContent = [proven, history, s.farmTarget !== null ? 'Next farm · Sector ' + (s.farmTarget + 1) + '.' : ''].filter(Boolean).join(' ');
-    $('combatFarmResult').textContent = proven;
+    $('combatFarmResult').textContent = [proven,$('farmChain').textContent].join(' ');
 }
 function renderStarterGoal(ships) {
     const show = s.highest === 0 && ships === 1;
@@ -273,6 +283,14 @@ export function bindUI({ tick, save }) {
     $('launch').onclick = () => act(() => queueChallenge(recommended()));
     $('launchNext').onclick = () => act(() => queueChallenge(s.highest + 1));
     $('quickNext').onclick = () => $('launchNext').click();
+    $('farmMode').onchange=()=>{
+        const value=$('farmMode').value;
+        act(()=>s.farmMode=value);
+    };
+    $('patrolToggle').onchange=()=>{
+        const checked=$('patrolToggle').checked;
+        act(()=>s.elitePatrols=checked);
+    };
     $('farmSector').onchange = () => render();
     $('setFarm').onclick = () => {
         const sector = Number($('farmSector').value);

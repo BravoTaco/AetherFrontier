@@ -1,6 +1,7 @@
 // Resource flow display and stockpile warnings.
 import { s } from './state.js?v=9.6.1';
-import { foe } from './config.js?v=9.6.1';
+import { farmPlan, farmSeconds, farmLoot } from './farming.js';
+import { moduleStats } from './progression.js';
 import { rates } from './economy.js?v=9.6.1';
 import { $, formatCostValue } from './dom.js?v=9.6.1-compact-prices';
 function costText(c) {
@@ -8,7 +9,7 @@ function costText(c) {
 }
 function rateText(n) {
     n = Math.round(n * 100) / 100;
-    return (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    return (n > 0 ? '+' : n < 0 ? '−' : '') + formatCostValue(Math.abs(n));
 }
 function showRate(id, n, suffix = '') {
     let el = $(id);
@@ -23,8 +24,10 @@ export function renderEconomy() {
     showRate('oreRate', o, '/s net');
     showRate('aetherRate', a, '/s net');
     showRate('creditRate', r.crIn, '/s net');
-    let f = foe(s.sector);
-    let avg = [f.ore / Math.max(8, s.battleSeconds), f.aether / Math.max(8, s.battleSeconds), f.credits / Math.max(8, s.battleSeconds)];
+    const m=s.mission;
+    const farming=m && !m.challenge && !m.expedition;
+    const f=farmLoot(s.sector,farming ? m.gear : moduleStats(),farming ? m.patrol : farmPlan(s.sector));
+    let avg = [f.ore / farmSeconds(s.sector), f.aether / farmSeconds(s.sector), f.credits / farmSeconds(s.sector)];
     $('combatAvg').textContent = avg.map(rateText).join(' / ');
     $('totalAvg').textContent = [o + avg[0], a + avg[1], r.crIn + avg[2]].map(rateText).join(' / ');
     for (let [k, v] of Object.entries({ oreIn: r.oreIn, oreOut: -r.oreOut, oreNet: o, aeIn: r.aeIn, aeOut: -r.aeOut, aeNet: a, crIn: r.crIn, crOut: 0, crNet: r.crIn }))

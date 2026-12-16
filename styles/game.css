@@ -1227,3 +1227,9 @@ button.shortfall:disabled {
 @media(min-height:600px) {
  .battle-view:not(.cinema-expanded) .scene:not(.is-tactical) { max-height:clamp(154px,calc(100dvh - 470px),440px); }
 }
+.farm-policy { display:grid; gap:8px; margin:10px 0; font-size:13px; }
+.farm-policy select { display:block; width:100%; margin-top:5px; }
+.farm-policy small { line-height:1.45; color:#b1c3d7; }
+#farmChain,#socketBalance { color:var(--cyan); font-size:12px; }
+.socket-options:not([hidden]) { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
+.socket-options [aria-pressed=true] { border-color:#ffcf73; color:#ffcf73; }

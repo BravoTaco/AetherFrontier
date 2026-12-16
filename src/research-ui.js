@@ -6,7 +6,6 @@ import { $, fmt, say, formatCostValue } from './dom.js?v=9.6.1-compact-prices';
 import { researchCatalog, techRank, techQuote, buyTech, commandBuffs } from './research.js?v=9.6.1';
 import { power, researchPowerPreview } from './fleet.js?v=9.6.1-workshop';
 const researchPercent = n => Number((n * 100).toFixed(2)) + '%';
-const exactPower = n => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
 let lastPurchase = null, purchaseState = null;
 function techEffect(key, rank) {
     const def = researchCatalog[key];
@@ -19,7 +18,7 @@ function techEffect(key, rank) {
 }
 function powerMessage(key, gain) {
     if (key === 'cooldown' || key === 'potency') return 'Ability bonus · not included in passive fleet power';
-    if (gain > 0) return '+' + exactPower(gain) + ' fleet power';
+    if (gain > 0) return '+' + formatCostValue(gain) + ' fleet power';
     if (['fighter', 'frigate', 'dread'].includes(key) && !s[key]) return 'Applies when you build this ship class';
     return 'Stat bonus · no whole-point power change at this rank';
 }
@@ -44,7 +43,7 @@ export function bindResearch(act) {
         purchaseState = s;
         const receipt = $('tech-receipt-' + key);
         receipt.hidden = false;
-        receipt.innerHTML = `<strong>✓ Research complete · rank ${oldRank} → ${rank}</strong><span>${powerMessage(key, gain)}</span><small>${gain > 0 ? exactPower(before) + ' → ' + exactPower(after) + ' power' : techEffect(key, oldRank) + ' → ' + techEffect(key, rank)}</small>`;
+        receipt.innerHTML = `<strong>✓ Research complete · rank ${oldRank} → ${rank}</strong><span>${powerMessage(key, gain)}</span><small>${gain > 0 ? formatCostValue(before) + ' → ' + formatCostValue(after) + ' power' : techEffect(key, oldRank) + ' → ' + techEffect(key, rank)}</small>`;
         pulseResearchCard($('tech-card-' + key));
         pulseResearchCard($('techPowerPanel'));
         say(researchCatalog[key].name + ' · rank ' + rank + ' · ' + powerMessage(key, gain) + '.');
@@ -58,10 +57,10 @@ export function renderResearch() {
     $('techCredits').textContent = fmt(s.credits);
     const totalRanks = Object.keys(researchCatalog).reduce((n,k) => n + techRank(k), 0);
     $('techTotal').textContent = totalRanks + (totalRanks === 1 ? ' rank unlocked' : ' ranks unlocked');
-    $('techPower').textContent = exactPower(power());
+    $('techPower').textContent = formatCostValue(power());
     $('techLastGain').hidden = !lastPurchase || lastPurchase.gain <= 0;
-    if (lastPurchase && lastPurchase.gain > 0) $('techLastGain').textContent = '+' + exactPower(lastPurchase.gain);
-    $('techPowerSummary').textContent = lastPurchase ? 'Last research: ' + researchCatalog[lastPurchase.key].name + ' · ' + (lastPurchase.gain > 0 ? exactPower(lastPurchase.before) + ' → ' + exactPower(lastPurchase.after) + ' power' : powerMessage(lastPurchase.key, lastPurchase.gain)) : 'Preview the exact power gained by researching each system.';
+    if (lastPurchase && lastPurchase.gain > 0) $('techLastGain').textContent = '+' + formatCostValue(lastPurchase.gain);
+    $('techPowerSummary').textContent = lastPurchase ? 'Last research: ' + researchCatalog[lastPurchase.key].name + ' · ' + (lastPurchase.gain > 0 ? formatCostValue(lastPurchase.before) + ' → ' + formatCostValue(lastPurchase.after) + ' power' : powerMessage(lastPurchase.key, lastPurchase.gain)) : 'Preview the power gained by researching each system.';
     for (const [key, def] of Object.entries(researchCatalog)) {
         const rank = techRank(key), maxed = rank >= def.max;
         const { quantity, cost: [, , credits], affordable } = techQuote(key, $('techBatch').value);
@@ -72,8 +71,8 @@ export function renderResearch() {
         $('tech-next-' + key).previousElementSibling.textContent = quantity > 1 ? 'Rank ' + (rank + quantity) : 'Next rank';
         $('tech-next-' + key).textContent = maxed ? 'Maximum' : quantity ? techEffect(key, rank + quantity) : '—';
         const { before, after, gain } = researchPowerPreview(key, quantity);
-        $('tech-before-' + key).textContent = exactPower(before);
-        $('tech-after-' + key).textContent = exactPower(after);
+        $('tech-before-' + key).textContent = formatCostValue(before);
+        $('tech-after-' + key).textContent = formatCostValue(after);
         const delta = $('tech-delta-' + key);
         delta.textContent = maxed ? 'Maximum rank reached' : quantity ? powerMessage(key, gain) : 'No affordable ranks';
         delta.classList.toggle('has-gain', !maxed && gain > 0);

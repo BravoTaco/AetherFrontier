@@ -1,6 +1,6 @@
 // Shared DOM access and display helpers.
 export const $ = id => document.getElementById(id);
-export const fmt = n => n >= 1000000 ? (n / 1000000).toFixed(1) + 'm' : n >= 10000 ? (n / 1000).toFixed(1) + 'k' : Math.floor(n).toLocaleString('en-US');
+export const fmt = n => formatCostValue(Math.floor(n));
 const compactPrice = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 export function formatCostValue(amount) {
     if (amount < 1000 || !Number.isFinite(amount))

@@ -39,6 +39,8 @@ export function moduleStats() {
         if (!id) continue;
         const [,,set,stat,value] = modules[id];
         stats[stat] += value * w.ranks[id];
+        const socket=w.sockets?.[id];
+        if (socket) stats[socket] += socketBonuses[socket];
         if (relicTraits[id]) stats[id] = true;
         sets.push(set);
     }
@@ -65,6 +67,18 @@ export function receiveModule(id) {
     const w = workshop();
     if (!w.ranks[id]) w.ranks[id] = 1;
     else w.spares[id] = (w.spares[id] || 0) + 1;
+}
+export const socketBonuses = {damage:6, durability:7, loot:20};
+export function socketModule(id,stat) {
+    const w=workshop();
+    if (!Object.hasOwn(socketBonuses,stat) || w.ranks[id]!==5) return false;
+    w.sockets ??= {};
+    if (!w.sockets[id]) {
+        if (!(w.blueprints>=1 && w.fragments>=3 && w.alloy>=40)) return false;
+        w.blueprints--; w.fragments-=3; w.alloy-=40;
+    }
+    w.sockets[id]=stat;
+    return true;
 }
 export const maxModuleRank = 5;
 export function craftPrice(id) {
@@ -101,6 +115,10 @@ export function recordBattle(m) {
         if (!m.commandUsed) p.silent++;
     }
     const w = workshop();
+    if (m.i>=19) {
+        if (m.boss) w.blueprints=(w.blueprints||0)+1;
+        if (m.expedition || m.patrol?.elite) w.fragments=(w.fragments||0)+(m.expedition?.elite?3:1);
+    }
     w.alloy += m.boss ? 3 : 1;
     // Stable drops for saved and replayed battles.
     const roll = Math.imul(m.start ^ (m.start >>> 16) ^ s.kills, 0x85ebca6b) >>> 0;

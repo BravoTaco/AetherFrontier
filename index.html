@@ -370,7 +370,7 @@
        </b>
       </div>
       <small>
-       Combat loot arrives in bursts; average rates are estimates.
+       Estimated per second at 1× using farm rewards, equipment and recent battle duration. Assumes victory.
       </small>
       <div class="eco-controls">
        <button aria-pressed="true" id="refineryToggle">
@@ -389,7 +389,8 @@
       Industrial upgrades
      </h3>
      <label class="batch-control">Purchase quantity <select id="industryBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
-     <p class="note">Every five drones, refineries or beacons add 25% to that production line without extra inputs.</p><strong id="industryBoost"></strong>
+     <p class="note">Building rates below are base values. Every five drones, refineries or beacons add 25% to that production line without extra inputs.</p><strong id="industryBoost"></strong>
+     <p class="note" id="tierInfo"></p>
      <div class="upgrade-list">
       <article class="upgrade">
        <div class="upgrade-symbol">
@@ -486,6 +487,8 @@
       <summary>Workshop <b id="alloyCount"></b></summary>
       <p>Wins grant 1 alloy, or 3 for bosses. Bosses always drop a module. Other wins have a 10% chance. Craft successive copies for 10, 20, 40, 80 and 160 alloy. Fuse one spare per rank up to rank 5, or recycle a spare for 4 alloy.</p>
       <p id="forgeDrop"></p>
+      <p>Rank 5 evolution costs 40 alloy, 1 boss blueprint and 3 fragments. From Sector 20, bosses drop blueprints and expeditions and elite patrols drop fragments. Switch legendary bonuses freely after unlocking.</p>
+      <strong id="socketBalance"></strong>
       <div id="rack"></div>
       <p id="gearStatus"></p>
       <div id="moduleTabs" role="group" aria-label="Equipment slot"></div>
@@ -503,6 +506,7 @@
      <h3 class="list-heading">
       Fleet construction
      </h3>
+     <p class="note" id="mastery"></p>
      <label class="batch-control">Purchase quantity <select id="shipBatch"><option value="1">1</option><option value="5">5</option><option value="10">10</option><option value="max">Max affordable</option></select></label>
      <div class="ship-list">
       <article class="ship-upgrade">
@@ -520,7 +524,7 @@
          Interceptor
         </h3>
         <small>
-         <span id="fighterPowerGain"></span> · Fast strafing
+         <span id="fighterPowerGain"></span> · Sector 20+ takes 25% less direct fire
         </small>
        </div>
        <button data-buy="fighter">
@@ -541,7 +545,7 @@
          Frigate
         </h3>
         <small>
-         <span id="frigatePowerGain"></span> · Mobile assault
+         <span id="frigatePowerGain"></span> · Sector 20+ deals 45% more against shielded targets
         </small>
        </div>
        <button data-buy="frigate">
@@ -583,7 +587,7 @@
         </span>
        </strong>
        <small>
-        +12% compounded fleet power
+        +12% per level through 12, then +9%
        </small>
        <small id="researchGain">
        </small>
@@ -646,6 +650,16 @@
        <label for="farmSector">Farm unlocked sector</label>
        <select id="farmSector"></select>
        <button id="setFarm">Queue farm</button>
+      </div>
+      <div class="farm-policy">
+       <label>After challenge wins <select id="farmMode">
+        <option value="boss">Safe after assisted bosses</option><option value="newest">Newest sector</option>
+        <option value="proven">Highest proven sector</option><option value="yield">Best proven base loot/sec</option>
+       </select></label>
+       <small>Proven means an automatic victory. Best yield compares total ore, aether and credits per second before streak bonuses.</small>
+       <label><input type="checkbox" id="patrolToggle"> Elite patrol after every four regular farm wins</label>
+       <small>Sector 20+ · Each farm win adds 5% loot up to 25%. Elite patrols have 20% more power and add 75% loot and a fragment. Defeat resets the streak.</small>
+       <b id="farmChain"></b>
       </div>
       <small id="farmHistory" class="note"></small>
      </div>

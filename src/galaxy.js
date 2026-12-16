@@ -1,3 +1,4 @@
+import { forecastRoute } from './forecast.js';
 import { s } from './state.js?v=9.6.1';
 import { $, formatCostValue } from './dom.js?v=9.6.1-compact-prices';
 import { foe } from './config.js?v=9.6.1';
@@ -105,7 +106,7 @@ export function renderGalaxy() {
         zoomChart(1);
     }
     const first=chart*10, next=recommended(), m=s.mission;
-    const key=[$('eliteRoute').checked,chart,pick,branch,m.i,m.challenge,!!m.expedition,s.highest,s.sector,s.queued,s.challengeTarget,s.farmTarget,s.expeditionTarget,next,power(),!!s.signal,s.signal?.accepted,s.expeditionReport,JSON.stringify(s.explored),JSON.stringify(s.workshop?.slots),JSON.stringify(s.workshop?.ranks)].join('|');
+    const key=[s.doctrine,s.core,s.cores[s.core],s.stance,s.tech.potency,JSON.stringify(s.workshop?.sockets),$('eliteRoute').checked,chart,pick,branch,m.i,m.challenge,m.patrol?.bonus,JSON.stringify(m.gear),!!m.expedition,s.highest,s.sector,s.queued,s.challengeTarget,s.farmTarget,s.expeditionTarget,next,power(),!!s.signal,s.signal?.accepted,s.expeditionReport,JSON.stringify(s.explored),JSON.stringify(s.workshop?.slots),JSON.stringify(s.workshop?.ranks)].join('|');
     if (key===chartKey) return;
     chartKey=key;
     if ($('sectorMap').dataset.chart!==String(chart)) {
@@ -146,7 +147,8 @@ export function renderGalaxy() {
     $('eliteChoice').hidden=!branch||!open;
     $('eliteRoute').disabled=s.expeditionTarget!=null||!!m.expedition;
     if (event) $('elitePrize').textContent='Elite · +50% enemy power · '+(event.region%2?'Ion Ward':'Arc Battery');
-    const loot=battleSpoils(pick,moduleStats(),event);
+    const currentFarm=!branch && !m.expedition && !m.challenge && m.i===pick;
+    const loot=currentFarm ? battleSpoils(pick,m.gear,null,m.patrol) : battleSpoils(pick,moduleStats(),event);
     const fmtN=formatCostValue;
     const ratio=power()/loot.power;
     const risk=ratio>=1.25?0:ratio>=1?1:ratio>=.8?2:3;
@@ -155,9 +157,14 @@ export function renderGalaxy() {
     rating.dataset.risk=risk;
     rating.textContent=['Favorable','Contested','Dangerous','Overwhelming'][risk]+' · Fleet '+Math.round(ratio*100)+'% of enemy power';
     $('mapWindow').classList.toggle('surveying',branch);
-    $('systemName').textContent=hidden?'Unknown signal':(event?.name || foe(pick).name)+' · S'+(pick+1);
+    if (event && open) {
+        const auto=forecastRoute(event,false), active=forecastRoute(event,true);
+        rating.textContent='Auto · '+auto.label+' / Commands · '+active.label+' · '+Math.round(ratio*100)+'% power';
+        rating.dataset.risk=auto.risk;
+    }
+    $('systemName').textContent=hidden?'Unknown signal':(currentFarm && m.patrol?.elite?'Elite patrol':event?.name || foe(pick).name)+' · S'+(pick+1);
     $('systemIntel').textContent=hidden?'Unlock Sector '+(pick+1)+' to identify this route.':event?
-        event.hazard+' '+event.multiplier+'× '+event.resource+'. '+(s.explored?.[pick]?'Cleared '+s.explored[pick]+' times.':'First win +'+event.bonus+' alloy.')+' Return to farm after one battle.':
+        event.hazard+' Forecast assumes ready abilities. '+event.multiplier+'× '+event.resource+'. '+(s.explored?.[pick]?'Cleared '+s.explored[pick]+' times.':'First win +'+event.bonus+' alloy.')+' Return to farm after one battle.':
         regionalTrait(pick) || (open?'Available for farming.':pick<=next?'Available to challenge.':'Advance through earlier sectors first.');
     $('systemRewards').textContent=hidden?'':fmtN(loot.power)+' power · '+fmtN(loot.ore)+' ore · '+fmtN(loot.aether)+' ae · '+fmtN(loot.credits)+' cr';
     const cancel=branch&&s.expeditionTarget===pick;

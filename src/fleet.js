@@ -6,7 +6,9 @@ import { classes, foe, enemyPlan } from './config.js?v=9.6.1';
 export const basePower = (roster = s) => 10 + roster.fighter * 12 + roster.frigate * 45 + roster.dread * 180;
 // Legacy research defines the unmodified fleet budget; new bonuses are
 // applied after normalization, so the normalization cannot cancel them.
-export const legacyPower = (rank = s.research, roster = s) => Math.floor(basePower(roster) * 1.12 ** rank);
+export const engineeringScale = rank => 1.12 ** Math.min(rank,12) * 1.09 ** Math.max(0,rank-12);
+export const mastery = roster => Math.min(10,Math.floor(roster.fighter/10))*2 + Math.min(10,Math.floor(roster.frigate/5))*2;
+export const legacyPower = (rank = s.research, roster = s) => Math.floor(basePower(roster) * engineeringScale(rank) * (1+mastery(roster)/100));
 export function powerAt(rank = s.research, ranks = s.tech, roster = s) {
     const stats = moduleStats();
     let hp = 0, buffedHp = 0, dps = 0, buffedDps = 0;
