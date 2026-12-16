@@ -1,3 +1,4 @@
+import { moduleBuffs, moduleStats } from './progression.js';
 // Fleet power, individual ship stats, squadron grouping and fleet construction.
 import { s } from './state.js?v=9.6.1';
 import { shipBuffs, techRank, researchCatalog } from './research.js?v=9.6.1';
@@ -7,9 +8,10 @@ export const basePower = (roster = s) => 10 + roster.fighter * 12 + roster.friga
 // applied after normalization, so the normalization cannot cancel them.
 export const legacyPower = (rank = s.research, roster = s) => Math.floor(basePower(roster) * 1.12 ** rank);
 export function powerAt(rank = s.research, ranks = s.tech, roster = s) {
+    const stats = moduleStats();
     let hp = 0, buffedHp = 0, dps = 0, buffedDps = 0;
     for (const [type, count] of [['flagship', 1], ['fighter', roster.fighter], ['frigate', roster.frigate], ['dread', roster.dread]]) {
-        const k = classes[type], p = k.p * count, b = shipBuffs(type, ranks);
+        const k = classes[type], p = k.p * count, b = moduleBuffs(shipBuffs(type, ranks),type,stats);
         hp += p * (k.h + k.sh);
         buffedHp += p * (k.h * b.hull + k.sh * b.shield);
         dps += p * k.damage;
@@ -27,9 +29,9 @@ export function researchPowerPreview(key, quantity = 1) {
     const after = !def || !quantity || rank >= def.max ? before : powerAt(s.research, { ...s.tech, [key]: Math.min(def.max, rank + quantity) });
     return { before, after, gain: after - before };
 }
-export function applyShipResearch(units) {
+export function applyShipResearch(units, stats = moduleStats()) {
     for (const u of units) {
-        const b = shipBuffs(u.type);
+        const b = moduleBuffs(shipBuffs(u.type),u.type,stats);
         u.hp = u.maxHp *= b.hull;
         u.shield = u.maxShield *= b.shield;
         u.damage *= b.damage;

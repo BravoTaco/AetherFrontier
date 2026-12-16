@@ -1,4 +1,6 @@
-import { bindPresentation, renderPresentation } from './presentation.js';
+import { victoryLoot } from './progression.js';
+import { bindProgression, renderProgression } from './progression-ui.js';
+import { bindPresentation, renderPresentation } from './presentation.js?v=9.6.1-workshop';
 import { sound } from './audio.js';
 import { bindSignals, renderSignals } from './signals-ui.js';
 import { bindLoadout, renderLoadout } from './loadout-ui.js?v=9.6.1-cinema';
@@ -7,12 +9,12 @@ import { visualFleetCount } from './graphics/visual-fleet.js?v=9.6.1';
 import { s, clock, resetState } from './state.js?v=9.6.1';
 import { $, fmt, say } from './dom.js?v=9.6.1';
 import { foe, enemyPlan } from './config.js?v=9.6.1';
-import { power, powerAt, recommended, level, alive, health } from './fleet.js?v=9.6.1';
+import { power, powerAt, recommended, level, alive, health } from './fleet.js?v=9.6.1-workshop';
 import { costs, can, pay, purchaseQuote } from './economy.js?v=9.6.1';
 import { costText, renderEconomy, showShortfall } from './economy-ui.js?v=9.6.1-cues';
-import { startBattle } from './combat.js?v=9.6.1-signals';
-import { ability } from './abilities.js?v=9.6.1-signals';
-import { bindResearch, renderResearch } from './research-ui.js?v=9.6.1-cinema';
+import { startBattle } from './combat.js?v=9.6.1-workshop';
+import { ability } from './abilities.js?v=9.6.1-workshop';
+import { bindResearch, renderResearch } from './research-ui.js?v=9.6.1-workshop';
 import { bossMoveStatus, bossCounter, regionalTrait } from './boss.js?v=9.6.1-signals';
 let renderedMission = null;
 const batchSize = button => $(button.closest('#industry') ? 'industryBatch' : 'shipBatch').value;
@@ -22,6 +24,7 @@ export function render() {
     renderEconomy();
     renderLoadout();
     renderPresentation();
+    renderProgression();
     renderResearch();
     $('level').textContent = 'LVL ' + level();
     $('rank').textContent = fmt(s.xp) + ' XP';
@@ -50,7 +53,7 @@ export function render() {
     $('fleetSummary').textContent = fmt(ships) + (ships === 1 ? ' ship' : ' ships') + ' · ' + fmt(rosterPower) + ' power';
     $('visualCount').textContent = 'Up to 31 combat formations · 91 visual spacecraft';
     let m = s.mission;
-    let f = foe(m?.i ?? s.sector);
+    let f = victoryLoot(foe(m?.i ?? s.sector),m.gear);
     const pending = ships - m.allies.reduce((count, unit) => count + unit.weight, 0);
     $('pendingShips').hidden = pending <= 0;
     $('pendingShips').textContent = fmt(pending) + (pending === 1 ? ' ship deploys' : ' ships deploy') + ' next battle.';
@@ -215,6 +218,7 @@ export function bindUI({ tick, save }) {
         save();
     }
     bindPresentation(act);
+    bindProgression(act);
     bindLoadout(act);
     bindSignals(act);
     function buy(k, selection = 1) {

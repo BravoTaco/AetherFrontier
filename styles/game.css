@@ -1169,3 +1169,24 @@ button.shortfall:disabled {
   .relic:after { animation:relic-ring 2.2s ease-out infinite; }
   @keyframes relic-ring { to { transform:scale(1.35); opacity:0; } }
 }
+#progressLinks,#moduleTabs,#recipes footer { display:flex; gap:6px; flex-wrap:wrap; }
+#progressLinks { margin:10px 0 5px; }
+#progressLinks button,#moduleTabs button { flex:1; padding:6px; }
+#progressNotice,#moduleDrop { display:block; color:#ffda89; font-size:12px; line-height:1.55; }
+#moduleDrop { color:var(--cyan); }
+.progress-panel { margin:10px 0; padding:12px; border:1px solid #38566b; border-radius:12px; background:#101e2c; scroll-margin-top:120px; }
+.progress-panel summary { cursor:pointer; font-size:14px; font-weight:700; }
+.progress-panel summary b { display:block; margin-top:4px; color:var(--cyan); font-size:12px; }
+.progress-panel article { padding:11px; background:#0b1622; border:1px solid #283c52; border-radius:10px; margin-top:7px; font-size:13px; line-height:1.5; }
+.progress-panel p,.progress-panel small { display:block; color:#b4c7d9; line-height:1.5; font-size:12px; }
+.progress-panel button { font-size:12px; padding:6px 9px; }
+.progress-panel button:disabled { opacity:.7; }
+#goals article { display:grid; grid-template-columns:1fr auto; gap:9px; align-items:center; }
+#goals progress { display:block; width:100%; height:7px; margin-top:6px; accent-color:#4ce3cc; }
+#goals button:not(:disabled),#moduleTabs [aria-pressed=true],#recipes .installed { background:#103039; border-color:var(--cyan); }
+#rack { white-space:pre-line; color:#d4e7ff; font-size:13px; line-height:1.65; border-left:2px solid var(--cyan); padding-left:10px; }
+#recipes footer { margin-top:8px; }
+#claimMessage,#forgeMessage { color:#ffda89; }
+#forgeDrop { color:var(--cyan); }
+#medals .earned b:before { content:'✦ '; color:#ffcd71; }
+#goals .earned { border-color:#76633c; }

@@ -1179,6 +1179,27 @@ button.shortfall:disabled {
   .relic:after { animation:relic-ring 2.2s ease-out infinite; }
   @keyframes relic-ring { to { transform:scale(1.35); opacity:0; } }
 }
+#progressLinks,#moduleTabs,#recipes footer { display:flex; gap:6px; flex-wrap:wrap; }
+#progressLinks { margin:10px 0 5px; }
+#progressLinks button,#moduleTabs button { flex:1; padding:6px; }
+#progressNotice,#moduleDrop { display:block; color:#ffda89; font-size:12px; line-height:1.55; }
+#moduleDrop { color:var(--cyan); }
+.progress-panel { margin:10px 0; padding:12px; border:1px solid #38566b; border-radius:12px; background:#101e2c; scroll-margin-top:120px; }
+.progress-panel summary { cursor:pointer; font-size:14px; font-weight:700; }
+.progress-panel summary b { display:block; margin-top:4px; color:var(--cyan); font-size:12px; }
+.progress-panel article { padding:11px; background:#0b1622; border:1px solid #283c52; border-radius:10px; margin-top:7px; font-size:13px; line-height:1.5; }
+.progress-panel p,.progress-panel small { display:block; color:#b4c7d9; line-height:1.5; font-size:12px; }
+.progress-panel button { font-size:12px; padding:6px 9px; }
+.progress-panel button:disabled { opacity:.7; }
+#goals article { display:grid; grid-template-columns:1fr auto; gap:9px; align-items:center; }
+#goals progress { display:block; width:100%; height:7px; margin-top:6px; accent-color:#4ce3cc; }
+#goals button:not(:disabled),#moduleTabs [aria-pressed=true],#recipes .installed { background:#103039; border-color:var(--cyan); }
+#rack { white-space:pre-line; color:#d4e7ff; font-size:13px; line-height:1.65; border-left:2px solid var(--cyan); padding-left:10px; }
+#recipes footer { margin-top:8px; }
+#claimMessage,#forgeMessage { color:#ffda89; }
+#forgeDrop { color:var(--cyan); }
+#medals .earned b:before { content:'✦ '; color:#ffcd71; }
+#goals .earned { border-color:#76633c; }
 
 </style>
  </head>
@@ -1359,6 +1380,11 @@ button.shortfall:disabled {
      <div class="inspect" hidden="" id="shipInspect">
      </div>
      <p class="farm-risk" hidden="" id="combatFarmRisk"></p>
+     <div id="progressLinks">
+      <button id="openGoals">Missions</button><button id="openForge">Workshop</button>
+     </div>
+     <small id="moduleDrop"></small>
+     <small id="progressNotice" role="status"></small>
      <section id="dropCard" hidden="" aria-label="Latest reactor core">
       <div class="relic" aria-hidden="true">✦</div>
       <div><span id="dropTier"></span><b id="dropTitle"></b><div id="dropEffect"></div>
@@ -1649,9 +1675,19 @@ button.shortfall:disabled {
       <small id="visualCount">
       </small>
      </div>
+     <details class="progress-panel" id="forge">
+      <summary>Workshop <b id="alloyCount"></b></summary>
+      <p>Wins grant 1 alloy, or 3 for bosses. Bosses always drop a module. Other wins have a 10% chance. Craft a module for 10 alloy, fuse a spare for one rank, or recycle a spare for 4 alloy.</p>
+      <p id="forgeDrop"></p>
+      <div id="rack"></div>
+      <p id="gearStatus"></p>
+      <div id="moduleTabs" role="group" aria-label="Equipment slot"></div>
+      <div id="recipes"></div>
+      <p id="forgeMessage" role="status"></p>
+     </details>
      <details id="loadout">
       <summary>Fleet loadout <b id="buildName"></b></summary>
-      <p>Pick one specialization and one core. Switch freely for the next battle. Conditional bonuses are excluded from fleet power.</p>
+      <p>Pick one specialization and one reactor core. Equip weapons, armor and utility modules in the Workshop. Switch freely for the next battle. Conditional bonuses are excluded from fleet power.</p>
       <div id="doctrines"></div>
       <h3>Reactor cores</h3>
       <p>Your first core equips automatically. Boss wins always drop a core until all reach rank 3. Other wins have a 15% chance. Copies upgrade the core.</p>
@@ -1776,6 +1812,13 @@ button.shortfall:disabled {
        </h2>
       </div>
      </div>
+     <details class="progress-panel" id="goals">
+      <summary>Missions &amp; achievements <b id="claimCount"></b></summary>
+      <p>Repeatable missions bank completed rounds. Claim their alloy here and spend it in the Shipyard workshop.</p>
+      <h3>Missions</h3><div id="orders"></div>
+      <h3 id="medalTitle">Achievements</h3><div id="medals"></div>
+      <p id="claimMessage" role="status"></p>
+     </details>
      <div class="card">
       <div class="eyebrow">
        HIGHEST SECTOR UNLOCKED
@@ -2114,6 +2157,144 @@ function produce(dt) {
 }
 
 
+// ===== src/progression.js =====
+
+const equipmentSlots = ['Weapons', 'Armor', 'Utility'];
+const equipmentSets = {
+    Vanguard: ['damage', 8],
+    Bastion: ['hull', 10],
+    Pioneer: ['loot', 20]
+};
+// Slot, set, stat and percent per rank.
+const modules = {
+    lance: ['Pulse Lance',0,'Vanguard','damage',4],
+    flak: ['Flak Battery',0,'Bastion','fighter',9],
+    rail: ['Rail Array',0,'Pioneer','heavy',7],
+    plates: ['Ceramic Plates',1,'Vanguard','hull',5],
+    aegis: ['Aegis Field',1,'Bastion','shield',12],
+    lattice: ['Alloy Lattice',1,'Pioneer','durability',3],
+    relay: ['Strike Relay',2,'Vanguard','credits',15],
+    pump: ['Flux Pump',2,'Bastion','aether',15],
+    rig: ['Salvage Rig',2,'Pioneer','ore',15]
+};
+const statLabels = { damage:'damage', fighter:'fighter damage', heavy:'frigate and dread damage',
+    hull:'hull', shield:'shields', durability:'hull and shields', credits:'credits', aether:'aether', ore:'ore', loot:'all resources' };
+
+function workshop() {
+    return s.workshop ??= { alloy:0, ranks:{}, spares:{}, slots:[null,null,null], crafted:0 };
+}
+function moduleStats() {
+    const w = s.workshop;
+    const stats = { damage:0, hull:0, shield:0, fighter:0, heavy:0, durability:0, credits:0, aether:0, ore:0, loot:0 };
+    if (!w) return stats;
+    const sets = [];
+    for (const id of w.slots) {
+        if (!id) continue;
+        const [,,set,stat,value] = modules[id];
+        stats[stat] += value * w.ranks[id];
+        sets.push(set);
+    }
+    if (sets.length === 3 && new Set(sets).size === 1) {
+        stats.set = sets[0];
+        const [stat,value] = equipmentSets[stats.set];
+        stats[stat] += value;
+    }
+    return stats;
+}
+function moduleBuffs(b, type, stats) {
+    const extra = type === 'fighter' ? stats.fighter : ['frigate','dread'].includes(type) ? stats.heavy : 0;
+    return {damage:b.damage*(1+(stats.damage+extra)/100), hull:b.hull*(1+(stats.hull+stats.durability)/100),
+        shield:b.shield*(1+(stats.shield+stats.durability)/100)};
+}
+function victoryLoot(base, stats) {
+    if (!stats) return base;
+    const result = {...base};
+    for (const resource of ['ore','aether','credits'])
+        result[resource] += Math.ceil(base[resource]*(stats.loot+stats[resource])/100);
+    return result;
+}
+function receiveModule(id) {
+    const w = workshop();
+    if (!w.ranks[id]) w.ranks[id] = 1;
+    else w.spares[id] = (w.spares[id] || 0) + 1;
+}
+function modifyModule(id, action) {
+    if (!Object.hasOwn(modules,id)) return false;
+    const w = workshop(), slot = modules[id][1], rank = w.ranks[id] || 0;
+    if (action === 'equip' && rank) w.slots[slot] = w.slots[slot] === id ? null : id;
+    else if (action === 'craft' && w.alloy >= 10 && rank < 3 && (w.spares[id] || 0) < 3-rank) {
+        w.alloy -= 10;
+        receiveModule(id);
+        w.crafted++;
+    } else if (action === 'fuse' && rank && rank < 3 && w.spares[id]) {
+        w.spares[id]--;
+        w.ranks[id]++;
+    } else if (action === 'recycle' && w.spares[id]) {
+        w.spares[id]--;
+        w.alloy += 4;
+    } else return false;
+    return true;
+}
+
+function recordBattle(m) {
+    const p = s.records ??= { destroyed:0, bosses:0, silent:0, streak:0, best:0, clears:0, intact:0 };
+    p.destroyed += m.enemies.reduce((n,u)=>n+(u.hp<=0 ? u.weight : 0),0);
+    if (m.result !== 'win') { p.streak=0; return; }
+    p.best = Math.max(p.best, ++p.streak);
+    if (m.challenge) p.clears++;
+    if (m.allies.every(u=>u.hp>0)) p.intact++;
+    if (m.boss) {
+        p.bosses++;
+        if (!m.commandUsed) p.silent++;
+    }
+    const w = workshop();
+    w.alloy += m.boss ? 3 : 1;
+    // Stable drops for saved and replayed battles.
+    const roll = Math.imul(m.start ^ (m.start >>> 16) ^ s.kills, 0x85ebca6b) >>> 0;
+    if (s.kills === 1 || m.boss || roll % 10 === 0) {
+        const keys = Object.keys(modules);
+        const id = keys[(roll >>> 8) % keys.length];
+        w.latest = { id, spare:!!w.ranks[id], sector:m.i+1 };
+        receiveModule(id);
+    }
+}
+
+// Repeatable orders use cumulative totals so offline progress is retained.
+const orders = {
+    patrol:['Patrol duty','Win battles',5,4,()=>s.kills],
+    rescue:['Safe passage','Win with all formations alive',4,5,()=>s.records?.intact],
+    push:['Pathfinder','Win sector challenges',2,8,()=>s.records?.clears],
+    aid:['First responder','Complete encounter objectives',2,10,()=>s.contractWins]
+};
+const medals = {
+    first:['First blood','Destroy enemy ships',100,10,()=>s.records?.destroyed],
+    streak:['Untouchable','Win consecutive battles',10,10,()=>s.records?.best],
+    silent:['Silent commander','Win a boss fight without commands',1,12,()=>s.records?.silent],
+    hunter:['Boss hunter','Win boss battles',10,20,()=>s.records?.bosses],
+    smith:['Master engineer','Craft modules',9,15,()=>s.workshop?.crafted],
+    admiral:['Fleet admiral','Own ships',1000,25,()=>1+s.fighter+s.frigate+s.dread],
+    frontier:['Deep space','Reach sector',25,30,()=>s.highest+1],
+    conqueror:['Galactic conqueror','Reach sector',60,60,()=>s.highest+1]
+};
+function goalStatus(id) {
+    const repeat = Object.hasOwn(orders,id);
+    const [,,target,reward,get] = repeat ? orders[id] : medals[id];
+    const taken = s.claims?.[id] || 0;
+    const total = get() || 0;
+    const ready = Math.max(0,(repeat ? Math.floor(total/target) : Math.min(1,Math.floor(total/target))) - taken);
+    return { done:!repeat && taken>0, current:Math.min(target,total-(repeat ? taken*target : 0)), target, ready, payout:ready*reward };
+}
+function claimGoal(id) {
+    if (!Object.hasOwn(orders,id) && !Object.hasOwn(medals,id)) return 0;
+    const { ready, payout } = goalStatus(id);
+    if (!ready) return 0;
+    s.claims ??= {};
+    s.claims[id] = (s.claims[id] || 0) + ready;
+    workshop().alloy += payout;
+    return payout;
+}
+
+
 // ===== src/signals.js =====
 
 
@@ -2136,7 +2317,10 @@ function resolveSignal(m, at) {
             shields >= capacity * .3,
             !m.commandUsed
         ][id];
-        if (passed) s[resource] += amount * 4;
+        if (passed) {
+            s[resource] += amount * 4;
+            s.contractWins = (s.contractWins || 0) + 1;
+        }
         s.signalReceipt = { name, resource, amount: passed ? amount * 4 : 0 };
         m.contract = null;
     }
@@ -2299,6 +2483,7 @@ function commandBuffs(rank = techRank('potency'), cooldown = techRank('cooldown'
 
 
 // ===== src/fleet.js =====
+
 // Fleet power, individual ship stats, squadron grouping and fleet construction.
 
 
@@ -2308,9 +2493,10 @@ const basePower = (roster = s) => 10 + roster.fighter * 12 + roster.frigate * 45
 // applied after normalization, so the normalization cannot cancel them.
 const legacyPower = (rank = s.research, roster = s) => Math.floor(basePower(roster) * 1.12 ** rank);
 function powerAt(rank = s.research, ranks = s.tech, roster = s) {
+    const stats = moduleStats();
     let hp = 0, buffedHp = 0, dps = 0, buffedDps = 0;
     for (const [type, count] of [['flagship', 1], ['fighter', roster.fighter], ['frigate', roster.frigate], ['dread', roster.dread]]) {
-        const k = classes[type], p = k.p * count, b = shipBuffs(type, ranks);
+        const k = classes[type], p = k.p * count, b = moduleBuffs(shipBuffs(type, ranks),type,stats);
         hp += p * (k.h + k.sh);
         buffedHp += p * (k.h * b.hull + k.sh * b.shield);
         dps += p * k.damage;
@@ -2328,9 +2514,9 @@ function researchPowerPreview(key, quantity = 1) {
     const after = !def || !quantity || rank >= def.max ? before : powerAt(s.research, { ...s.tech, [key]: Math.min(def.max, rank + quantity) });
     return { before, after, gain: after - before };
 }
-function applyShipResearch(units) {
+function applyShipResearch(units, stats = moduleStats()) {
     for (const u of units) {
-        const b = shipBuffs(u.type);
+        const b = moduleBuffs(shipBuffs(u.type),u.type,stats);
         u.hp = u.maxHp *= b.hull;
         u.shield = u.maxShield *= b.shield;
         u.damage *= b.damage;
@@ -2538,6 +2724,7 @@ function stepRegionalTrait(m, at) {
 // ===== src/combat.js =====
 
 
+
 // Battle lifecycle, targeting, projectile scheduling and damage resolution.
 
 
@@ -2570,13 +2757,14 @@ function startBattle(at, challenge = false, target = null) {
     let ep = foe(i).power * (i === 0 ? .68 : 1);
     let enemies = hostileFleet(i, ep);
     normalizeFleet(allies, legacyPower());
-    applyShipResearch(allies);
+    const gear = moduleStats();
+    applyShipResearch(allies, gear);
     normalizeFleet(enemies, ep);
     scheduleOpeningFire(allies, at, i);
     scheduleOpeningFire(enemies, at, i);
     const contract = challenge && s.signal?.accepted ? s.signal : null;
     if (contract) s.signal = null;
-    s.mission = { contract, build: deployedBuild(), i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
+    s.mission = { gear, contract, build: deployedBuild(), i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
 }
 function damage(m, a, b, amount, at, kind, splash = false) {
     if (b.hp <= 0 || amount <= 0)
@@ -2702,7 +2890,7 @@ function stepBattle(m, at) {
     }
 }
 function finish(m, at) {
-    let f = foe(m.i);
+    let f = victoryLoot(foe(m.i),m.gear);
     if (m.result === 'win') {
         s.ore += f.ore;
         s.aether += f.aether;
@@ -2735,6 +2923,7 @@ function finish(m, at) {
         say((m.challenge ? 'Challenge failed.' : 'Defeat.') + ' Fleet repaired. ' +
             (s.queued ? 'Preparing the queued challenge.' : 'Auto-farming Sector ' + ((s.farmTarget ?? s.sector) + 1) + '.'));
     }
+    recordBattle(m);
     resolveSignal(m, at);
     let challenge = !!s.queued;
     let target = Number.isInteger(s.challengeTarget) ? s.challengeTarget : s.highest + 1;
@@ -2941,6 +3130,140 @@ function playBattleSounds(m, since, discovery) {
         lastBeat = performance.now();
         sound(effect);
     }
+}
+
+
+// ===== src/progression-ui.js =====
+
+
+
+
+
+let selectedSlot = 0, previousReady = new Set(), previousState;
+const goalsList = {...orders,...medals};
+
+function showPanel(tab, panel) {
+    document.querySelector('[data-tab="'+tab+'"]').click();
+    $(panel).open = true;
+    renderProgression();
+    $(panel).scrollIntoView({block:'start'});
+}
+
+function bindProgression(act) {
+    $('openGoals').onclick = () => showPanel('mission','goals');
+    $('openForge').onclick = () => {
+        if (s.workshop?.latest) selectedSlot = modules[s.workshop.latest.id][1];
+        showPanel('fleet','forge');
+    };
+    for (const [group, entries] of Object.entries({orders,medals})) {
+        for (const [id,[title,description,target,reward]] of Object.entries(entries)) {
+            const row = document.createElement('article');
+            row.id = 'goal-'+id;
+            row.innerHTML = '<div><b>'+title+'</b><small>'+description+' · '+reward+' alloy</small><progress aria-label="'+title+'" max="'+target+'"></progress></div><button></button>';
+            row.querySelector('button').onclick = () => act(() => {
+                const amount = claimGoal(id);
+                if (amount) {
+                    $('claimMessage').textContent = title+' · +'+formatCostValue(amount)+' alloy';
+                    sound('loot');
+                }
+            });
+            $(group).append(row);
+        }
+    }
+    for (const [slot,label] of equipmentSlots.entries()) {
+        const button = document.createElement('button');
+        button.textContent = label;
+        button.onclick = () => { selectedSlot = slot; renderProgression(); };
+        $('moduleTabs').append(button);
+    }
+    for (const [id,[name,,set]] of Object.entries(modules)) {
+        const row = document.createElement('article');
+        row.id = 'recipe-'+id;
+        const [stat,bonus] = equipmentSets[set];
+        row.innerHTML = '<b>'+name+'</b><div></div><small>'+set+' · 3 pieces grant +'+bonus+'% '+statLabels[stat]+'</small><footer></footer>';
+        for (const action of ['equip','craft','fuse','recycle']) {
+            const button = document.createElement('button');
+            button.dataset.action = action;
+            button.onclick = () => act(() => {
+                if (!modifyModule(id,action)) return;
+                const equipped = workshop().slots.includes(id);
+                const result = {equip:equipped?'Equipped next battle':'Removed next battle',craft:'Crafted · −10 alloy',fuse:'Fused · Rank '+workshop().ranks[id],recycle:'Recycled · +4 alloy'};
+                $('forgeMessage').textContent = name+' · '+result[action];
+                sound('buy');
+            });
+            row.querySelector('footer').append(button);
+        }
+        $('recipes').append(row);
+    }
+    $('forge').ontoggle = $('goals').ontoggle = renderProgression;
+}
+
+function renderForge(w) {
+    const gear = moduleStats();
+    const deployed = s.mission.gear;
+    const pending = deployed ? Object.keys(gear).some(key => gear[key] !== deployed[key]) : w.slots.some(Boolean);
+    $('forgeDrop').textContent = w.latest ? 'Latest drop · '+modules[w.latest.id][0]+' · '+equipmentSlots[modules[w.latest.id][1]]+' · Sector '+w.latest.sector : 'Win a battle to recover your first module.';
+    $('rack').textContent = ['Reactor · '+(cores[s.core]?.[0] || 'Empty'), ...w.slots.map((id,i)=>equipmentSlots[i]+' · '+(id ? modules[id][0]+' R'+w.ranks[id] : 'Empty'))].join('\n');
+    const setNote = gear.set ? gear.set+' set · +'+equipmentSets[gear.set][1]+'% '+statLabels[equipmentSets[gear.set][0]] : 'Match three modules for a set bonus';
+    $('gearStatus').textContent = setNote+' · '+(pending?'Changes deploy next battle':'Current deployment');
+    for (const [i,b] of Array.from($('moduleTabs').children).entries()) b.setAttribute('aria-pressed',String(selectedSlot===i));
+    for (const [id,[name,slot,,stat,amount]] of Object.entries(modules)) {
+        const row = $('recipe-'+id);
+        row.hidden = slot!==selectedSlot;
+        if (row.hidden) continue;
+        const rank = w.ranks[id] || 0, spare = w.spares[id] || 0;
+        const equipped = w.slots[slot]===id;
+        row.classList.toggle('installed',equipped);
+        row.querySelector('b').textContent = name+(equipped?' · Equipped':'');
+        row.querySelector('div').textContent = (rank?'R'+rank+'/3':'Blueprint')+' · +'+amount*(rank||1)+'% '+statLabels[stat]+(rank && rank<3?' → '+amount*(rank+1)+'%':'')+' · '+spare+' spare';
+        const [equip,craft,fuse,recycle] = row.querySelectorAll('button');
+        equip.hidden = !rank;
+        equip.textContent = equipped?'Remove':'Equip';
+        craft.hidden = rank+spare>=3;
+        craft.disabled = w.alloy<10;
+        craft.textContent = (rank?'Craft spare':'Craft')+' · 10'+(craft.disabled?' (need '+(10-w.alloy)+')':'');
+        fuse.hidden = !rank || rank===3;
+        fuse.disabled = !spare;
+        fuse.textContent = 'Fuse · 1 spare';
+        recycle.hidden = !spare;
+        recycle.textContent = 'Recycle · +4';
+    }
+}
+
+function renderProgression() {
+    const w = workshop();
+    if (previousState !== s) {
+        previousState = s;
+        previousReady.clear();
+        $('progressNotice').textContent = $('forgeMessage').textContent = $('claimMessage').textContent = '';
+    }
+    const ready = new Set();
+    let earned = 0;
+    for (const id of Object.keys(goalsList)) {
+        const {done,current,target,ready:count,payout} = goalStatus(id);
+        if (count) {
+            ready.add(id);
+            if (!previousReady.has(id)) $('progressNotice').textContent = goalsList[id][0]+' complete · Claim +'+formatCostValue(payout)+' alloy';
+        }
+        if (done || (count && Object.hasOwn(medals,id))) earned++;
+        if (!$('goals').open) continue;
+        const row = $('goal-'+id);
+        row.querySelector('progress').value = current;
+        row.classList.toggle('earned',done);
+        const button = row.querySelector('button');
+        button.disabled = !count;
+        button.textContent = done?'Claimed':count?'Claim +'+formatCostValue(payout):current+'/'+target;
+    }
+    if (![...ready].some(id=>!previousReady.has(id)) && ready.size<previousReady.size)
+        $('progressNotice').textContent = ready.size ? ready.size+' rewards ready' : '';
+    previousReady = ready;
+    $('openGoals').textContent = 'Missions'+(ready.size?' · '+ready.size+' ready':' & achievements');
+    $('openForge').textContent = 'Workshop · '+formatCostValue(w.alloy)+' alloy';
+    $('claimCount').textContent = ready.size ? ready.size+' ready' : earned+' medals';
+    $('medalTitle').textContent = 'Achievements · '+earned+'/'+Object.keys(medals).length;
+    $('alloyCount').textContent = formatCostValue(w.alloy)+' alloy';
+    $('moduleDrop').textContent = w.latest ? 'Sector '+w.latest.sector+' · '+modules[w.latest.id][0]+(w.latest.spare?' spare':' recovered') : '';
+    if ($('forge').open) renderForge(w);
 }
 
 
@@ -3400,6 +3723,8 @@ function renderResearch() {
 
 
 
+
+
 // Main management interface and player input.
 
 
@@ -3419,6 +3744,7 @@ function render() {
     renderEconomy();
     renderLoadout();
     renderPresentation();
+    renderProgression();
     renderResearch();
     $('level').textContent = 'LVL ' + level();
     $('rank').textContent = fmt(s.xp) + ' XP';
@@ -3447,7 +3773,7 @@ function render() {
     $('fleetSummary').textContent = fmt(ships) + (ships === 1 ? ' ship' : ' ships') + ' · ' + fmt(rosterPower) + ' power';
     $('visualCount').textContent = 'Up to 31 combat formations · 91 visual spacecraft';
     let m = s.mission;
-    let f = foe(m?.i ?? s.sector);
+    let f = victoryLoot(foe(m?.i ?? s.sector),m.gear);
     const pending = ships - m.allies.reduce((count, unit) => count + unit.weight, 0);
     $('pendingShips').hidden = pending <= 0;
     $('pendingShips').textContent = fmt(pending) + (pending === 1 ? ' ship deploys' : ' ships deploy') + ' next battle.';
@@ -3612,6 +3938,7 @@ function bindUI({ tick, save }) {
         save();
     }
     bindPresentation(act);
+    bindProgression(act);
     bindLoadout(act);
     bindSignals(act);
     function buy(k, selection = 1) {
@@ -5019,6 +5346,7 @@ function bindTacticalBoard() {
 
 // ===== src/graphics/renderer.js =====
 
+
 // Canvas rendering, camera, visual quality and ship inspection.
 
 
@@ -5265,7 +5593,7 @@ function frame(ms) {
     }
     else if (m.result === 'win' && wall >= m.end - VICTORY_MS && wall < m.end && !positions.some(u => u.hp <= 0 && u.dead && wall - u.dead < 300)) {
         let i = m.i;
-        let f = foe(i);
+        let f = victoryLoot(foe(i),m.gear);
         ctx.save();
         if (finale) {
             const reveal = Math.min(1, (wall - (m.end - VICTORY_MS)) / 320);

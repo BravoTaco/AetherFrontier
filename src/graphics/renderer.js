@@ -1,8 +1,9 @@
-import { displayTime } from '../timeline.js';
+import { victoryLoot } from '../progression.js';
+import { displayTime } from '../timeline.js?v=9.6.1-workshop';
 // Canvas rendering, camera, visual quality and ship inspection.
 import { s } from '../state.js?v=9.6.1';
 import { $, fmt } from '../dom.js?v=9.6.1';
-import { health } from '../fleet.js?v=9.6.1';
+import { health } from '../fleet.js?v=9.6.1-workshop';
 import { foe, bossName, VICTORY_MS } from '../config.js?v=9.6.1';
 import { W, H, T, mix } from './math.js?v=9.6.1';
 import { expandVisualMission, expandVisualEvents } from './visual-fleet.js?v=9.6.1';
@@ -245,7 +246,7 @@ function frame(ms) {
     }
     else if (m.result === 'win' && wall >= m.end - VICTORY_MS && wall < m.end && !positions.some(u => u.hp <= 0 && u.dead && wall - u.dead < 300)) {
         let i = m.i;
-        let f = foe(i);
+        let f = victoryLoot(foe(i),m.gear);
         ctx.save();
         if (finale) {
             const reveal = Math.min(1, (wall - (m.end - VICTORY_MS)) / 320);

@@ -20,7 +20,10 @@ export function resolveSignal(m, at) {
             shields >= capacity * .3,
             !m.commandUsed
         ][id];
-        if (passed) s[resource] += amount * 4;
+        if (passed) {
+            s[resource] += amount * 4;
+            s.contractWins = (s.contractWins || 0) + 1;
+        }
         s.signalReceipt = { name, resource, amount: passed ? amount * 4 : 0 };
         m.contract = null;
     }

@@ -7,7 +7,7 @@
   <title>
    Aether Frontier | Command
   </title>
-  <link href="styles/game.css?v=9.6.1-cinema" rel="stylesheet"/>
+  <link href="styles/game.css?v=9.6.1-workshop" rel="stylesheet"/>
  </head>
  <body>
   <main class="game-shell">
@@ -186,6 +186,11 @@
      <div class="inspect" hidden="" id="shipInspect">
      </div>
      <p class="farm-risk" hidden="" id="combatFarmRisk"></p>
+     <div id="progressLinks">
+      <button id="openGoals">Missions</button><button id="openForge">Workshop</button>
+     </div>
+     <small id="moduleDrop"></small>
+     <small id="progressNotice" role="status"></small>
      <section id="dropCard" hidden="" aria-label="Latest reactor core">
       <div class="relic" aria-hidden="true">✦</div>
       <div><span id="dropTier"></span><b id="dropTitle"></b><div id="dropEffect"></div>
@@ -476,9 +481,19 @@
       <small id="visualCount">
       </small>
      </div>
+     <details class="progress-panel" id="forge">
+      <summary>Workshop <b id="alloyCount"></b></summary>
+      <p>Wins grant 1 alloy, or 3 for bosses. Bosses always drop a module. Other wins have a 10% chance. Craft a module for 10 alloy, fuse a spare for one rank, or recycle a spare for 4 alloy.</p>
+      <p id="forgeDrop"></p>
+      <div id="rack"></div>
+      <p id="gearStatus"></p>
+      <div id="moduleTabs" role="group" aria-label="Equipment slot"></div>
+      <div id="recipes"></div>
+      <p id="forgeMessage" role="status"></p>
+     </details>
      <details id="loadout">
       <summary>Fleet loadout <b id="buildName"></b></summary>
-      <p>Pick one specialization and one core. Switch freely for the next battle. Conditional bonuses are excluded from fleet power.</p>
+      <p>Pick one specialization and one reactor core. Equip weapons, armor and utility modules in the Workshop. Switch freely for the next battle. Conditional bonuses are excluded from fleet power.</p>
       <div id="doctrines"></div>
       <h3>Reactor cores</h3>
       <p>Your first core equips automatically. Boss wins always drop a core until all reach rank 3. Other wins have a 15% chance. Copies upgrade the core.</p>
@@ -603,6 +618,13 @@
        </h2>
       </div>
      </div>
+     <details class="progress-panel" id="goals">
+      <summary>Missions &amp; achievements <b id="claimCount"></b></summary>
+      <p>Repeatable missions bank completed rounds. Claim their alloy here and spend it in the Shipyard workshop.</p>
+      <h3>Missions</h3><div id="orders"></div>
+      <h3 id="medalTitle">Achievements</h3><div id="medals"></div>
+      <p id="claimMessage" role="status"></p>
+     </details>
      <div class="card">
       <div class="eyebrow">
        HIGHEST SECTOR UNLOCKED
@@ -796,7 +818,7 @@
     </button>
    </nav>
   </main>
-  <script src="src/main.js?v=9.6.1-cinema" type="module">
+  <script src="src/main.js?v=9.6.1-workshop" type="module">
   </script>
  </body>
 </html>

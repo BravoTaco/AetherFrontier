@@ -4,7 +4,7 @@ import { showShortfall } from './economy-ui.js?v=9.6.1-cues';
 import { s } from './state.js?v=9.6.1';
 import { $, fmt, say, formatCostValue } from './dom.js?v=9.6.1-compact-prices';
 import { researchCatalog, techRank, techQuote, buyTech, commandBuffs } from './research.js?v=9.6.1';
-import { power, researchPowerPreview } from './fleet.js?v=9.6.1';
+import { power, researchPowerPreview } from './fleet.js?v=9.6.1-workshop';
 const researchPercent = n => Number((n * 100).toFixed(2)) + '%';
 const exactPower = n => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
 let lastPurchase = null, purchaseState = null;

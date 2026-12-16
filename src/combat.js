@@ -1,9 +1,10 @@
-import { resolveSignal } from './signals.js';
+import { recordBattle, moduleStats, victoryLoot } from './progression.js';
+import { resolveSignal } from './signals.js?v=9.6.1-workshop';
 import { awardCore, deployedBuild, buildMultiplier, coreStrength } from './loadout.js';
 // Battle lifecycle, targeting, projectile scheduling and damage resolution.
 import { s } from './state.js?v=9.6.1';
 import { STEP, MIN_BATTLE, MAX_BATTLE, VICTORY_MS, foe } from './config.js?v=9.6.1';
-import { unit, group, hostileFleet, normalizeFleet, legacyPower, applyShipResearch, alive, total, health } from './fleet.js?v=9.6.1';
+import { unit, group, hostileFleet, normalizeFleet, legacyPower, applyShipResearch, alive, total, health } from './fleet.js?v=9.6.1-workshop';
 import { fmt, say } from './dom.js?v=9.6.1';
 import { stepBossMove, bossShotMultiplier, stepRegionalTrait } from './boss.js?v=9.6.1-signals';
 // Spread heavy formations across their full reload cycle, not the three
@@ -32,13 +33,14 @@ export function startBattle(at, challenge = false, target = null) {
     let ep = foe(i).power * (i === 0 ? .68 : 1);
     let enemies = hostileFleet(i, ep);
     normalizeFleet(allies, legacyPower());
-    applyShipResearch(allies);
+    const gear = moduleStats();
+    applyShipResearch(allies, gear);
     normalizeFleet(enemies, ep);
     scheduleOpeningFire(allies, at, i);
     scheduleOpeningFire(enemies, at, i);
     const contract = challenge && s.signal?.accepted ? s.signal : null;
     if (contract) s.signal = null;
-    s.mission = { contract, build: deployedBuild(), i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
+    s.mission = { gear, contract, build: deployedBuild(), i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
 }
 export function damage(m, a, b, amount, at, kind, splash = false) {
     if (b.hp <= 0 || amount <= 0)
@@ -164,7 +166,7 @@ export function stepBattle(m, at) {
     }
 }
 export function finish(m, at) {
-    let f = foe(m.i);
+    let f = victoryLoot(foe(m.i),m.gear);
     if (m.result === 'win') {
         s.ore += f.ore;
         s.aether += f.aether;
@@ -197,6 +199,7 @@ export function finish(m, at) {
         say((m.challenge ? 'Challenge failed.' : 'Defeat.') + ' Fleet repaired. ' +
             (s.queued ? 'Preparing the queued challenge.' : 'Auto-farming Sector ' + ((s.farmTarget ?? s.sector) + 1) + '.'));
     }
+    recordBattle(m);
     resolveSignal(m, at);
     let challenge = !!s.queued;
     let target = Number.isInteger(s.challengeTarget) ? s.challengeTarget : s.highest + 1;

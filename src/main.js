@@ -1,10 +1,10 @@
 // Application entry point. Initialize saved state before starting the UI and clock.
 import { s, clock, loadGame, persistGame } from './state.js?v=9.6.1';
 import { $, say } from './dom.js?v=9.6.1';
-import { advanceLive, restoreTimeline } from './timeline.js';
+import { advanceLive, restoreTimeline } from './timeline.js?v=9.6.1-workshop';
 import { playBattleSounds } from './audio.js';
-import { render, bindUI } from './ui.js?v=9.6.1-cinema';
-import { startRenderer } from './graphics/renderer.js?v=9.6.1-cinema';
+import { render, bindUI } from './ui.js?v=9.6.1-workshop';
+import { startRenderer } from './graphics/renderer.js?v=9.6.1-workshop';
 function save() {
     s.wallSaved = clock.wall;
     const ok = persistGame(clock.last);
