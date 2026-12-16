@@ -54,6 +54,15 @@ export function disruptBossSurge(m, at) {
 }
 
 export function bossShotMultiplier(m, a, b, at, stance) {
+    const multiplier = protocolMultiplier(m, a, b, at, stance);
+    if (!m.boss || a.id[0] !== 'A') return multiplier;
+    const region = Math.floor(m.i / 10);
+    const screened = region === 1 && b.shield && m.build?.core !== 'prism';
+    const armored = region >= 5 && !b.shield && m.build?.doctrine !== 'siege';
+    return screened || armored ? .8 * multiplier : multiplier;
+}
+
+function protocolMultiplier(m, a, b, at, stance) {
     const move = m.bossMove;
     if (!move?.resolved || move.disrupted || at >= move.endsAt || a.id[0] !== 'A') return 1;
     switch (bossProtocol(m.i)?.kind) {
@@ -93,4 +102,54 @@ export function bossCounter(m, at, cooldowns) {
         ready < deadline ? 'In time' : ready < move.endsAt ? 'After onset' : 'Too late';
     return { key, label, active, seconds: (Math.ceil(remaining / 100) / 10).toFixed(1),
         fraction: remaining / (active ? move.endsAt - move.readyAt : windupMs) };
+}
+
+// Regional traits work alongside the telegraphed commander counters.
+const traits = [
+    'Feeding frenzy · After 5s, the Leviathan drains 10% of your remaining shields to repair its hull. Burst it down early.',
+    'Ghost screen · Shielded ghosts take 20% less weapon damage. Prism Array cuts through the screen.',
+    'Repair network · At 5s, surviving ships repair 12% hull. Focus weakened targets.',
+    'Volatile wrecks · Each destroyed formation strips 4% of remaining allied shields. Bring Flux Siphon.',
+    'Tidal crush · Every 4s, unshielded allies lose 7% hull. Keep shields online with Fortress.',
+    'Reactive armor · Exposed enemies resist 20% of weapon damage. Siege bypasses this armor.'
+];
+
+export function regionalTrait(i) {
+    return (i + 1) % 5 === 0 ? traits[Math.min(5, Math.floor(i / 10))] : '';
+}
+
+export function stepRegionalTrait(m, at) {
+    if (!m.boss) return;
+    const age = at - m.start;
+    const region = Math.floor(m.i / 10);
+    const enemies = alive(m.enemies), allies = alive(m.allies);
+    if (!enemies.length || !allies.length) return;
+    let text;
+    if (region === 0 && age === 5000) {
+        let drained = 0;
+        for (const u of allies) {
+            drained += u.shield * .1;
+            u.shield *= .9;
+        }
+        const host = enemies.reduce((a,b) => a.maxHp > b.maxHp ? a : b);
+        host.hp = Math.min(host.maxHp, host.hp + Math.min(drained, host.maxHp * .15));
+        text = drained ? 'Feeding frenzy · Shields drained' : 'Feeding frenzy · No shields to drain';
+    } else if (region === 2 && age === 5000) {
+        for (const u of enemies) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * .12);
+        text = 'Repair network · Hostile hulls restored';
+    } else if (region === 3) {
+        const wrecks = m.enemies.filter(u => u.dead === at).length;
+        if (!wrecks) return;
+        for (const u of allies) u.shield *= .96 ** wrecks;
+        text = 'Volatile wrecks · Shield drain ×' + wrecks;
+    } else if (region === 4 && age % 4000 === 0) {
+        for (const u of allies) {
+            if (u.shield > 0) continue;
+            u.hp = Math.max(0, u.hp - u.maxHp * .07);
+            if (!u.hp) u.dead = at;
+            text = 'Tidal crush · Hull damage';
+        }
+        text ||= 'Tidal crush · Absorbed';
+    }
+    if (text) m.pulse = { at, text };
 }

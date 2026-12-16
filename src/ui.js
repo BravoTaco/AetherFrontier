@@ -1,3 +1,4 @@
+import { bindSignals, renderSignals } from './signals-ui.js';
 import { bindLoadout, renderLoadout } from './loadout-ui.js';
 import { visualFleetCount } from './graphics/visual-fleet.js?v=9.6.1';
 // Main management interface and player input.
@@ -7,10 +8,10 @@ import { foe, enemyPlan } from './config.js?v=9.6.1';
 import { power, powerAt, recommended, level, alive, health } from './fleet.js?v=9.6.1';
 import { costs, can, pay, purchaseQuote } from './economy.js?v=9.6.1';
 import { costText, renderEconomy, showShortfall } from './economy-ui.js?v=9.6.1-cues';
-import { startBattle } from './combat.js?v=9.6.1-loot';
-import { ability } from './abilities.js?v=9.6.1-loot';
+import { startBattle } from './combat.js?v=9.6.1-signals';
+import { ability } from './abilities.js?v=9.6.1-signals';
 import { bindResearch, renderResearch } from './research-ui.js?v=9.6.1-cues';
-import { bossMoveStatus, bossCounter } from './boss.js?v=9.6.1-cues';
+import { bossMoveStatus, bossCounter, regionalTrait } from './boss.js?v=9.6.1-signals';
 let renderedMission = null;
 const batchSize = button => $(button.closest('#industry') ? 'industryBatch' : 'shipBatch').value;
 export function render() {
@@ -78,8 +79,10 @@ export function render() {
         : skipped > 0 ? 'Victory skips ' + skipped + (skipped === 1 ? ' sector.' : ' sectors.') : '';
     const challengeInfo = s.farmTarget !== null ? 'Next battle farms Sector ' + (s.farmTarget + 1) + '.' :
         [matchup, route].filter(Boolean).join(' ');
-    $('skipInfo').textContent = challengeInfo;
-    $('missionChallengeInfo').textContent = challengeInfo;
+    const objective = renderSignals(m);
+    const briefing = [challengeInfo, regionalTrait(challengeTarget)].filter(Boolean).join(' ');
+    $('skipInfo').textContent = briefing;
+    $('missionChallengeInfo').textContent = [briefing, objective].filter(Boolean).join(' ');
     $('missionBar').style.width = m ? 100 * (1 - health(m.enemies)) + '%' : '0%';
     renderFarmPicker(challengeBusy);
     $('missionNote').textContent = fmt(s.kills) + ' victories · ' + fmt(s.losses) + ' defeats. ' + (s.queued ? 'Next battle challenges sector ' + ((s.challengeTarget ?? (s.highest + 1)) + 1) + '.' : m?.challenge ? 'Win to unlock this sector.' : 'Next enemy deploys automatically.');
@@ -91,7 +94,7 @@ export function render() {
                 ' challenge. An automatic defeat here will send the fleet to a lower sector.';
     }
     renderTactics();
-    const bossCue = bossMoveStatus(m, clock.last);
+    const bossCue = bossMoveStatus(m, clock.last) || (!m.result && regionalTrait(m.i)) || '';
     $('bossCue').hidden = !bossCue;
     if (bossCue && $('bossCue').textContent !== bossCue) {
         $('bossCue').textContent = bossCue;
@@ -209,6 +212,7 @@ export function bindUI({ tick, save }) {
         save();
     }
     bindLoadout(act);
+    bindSignals(act);
     function buy(k, selection = 1) {
         const quote = purchaseQuote(k, selection);
         if (quote.affordable) {

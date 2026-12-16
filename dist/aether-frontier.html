@@ -1130,6 +1130,29 @@ button.shortfall:disabled {
   #buildCue:not([hidden]) { animation:core-in .24s ease-out; }
   @keyframes core-in { from { opacity:0; transform:translate(-50%,6px); } }
 }
+#signalCard {
+  padding:14px;
+  margin:10px 0;
+  background:linear-gradient(115deg,#29213a,#131e30);
+  border:1px solid #746097;
+  border-radius:12px;
+  font-size:13px;
+  line-height:1.45;
+}
+#signalCard .eyebrow { color:#d5afff; }
+#signalCard h3,#signalCard p { margin:5px 0; }
+#signalCard strong { color:#ffda8c; }
+#signalCard small,#signalReceipt:not([hidden]) { display:block; margin:6px 0; color:#bbd5e5; }
+#signalChoices:not([hidden]) { display:flex; flex-wrap:wrap; gap:7px; }
+#signalChoices button { flex:1 1 130px; }
+#takeSignal { background:#483569; border-color:#b490ed; }
+#objectiveProgress {
+  grid-column:1/-1;
+  color:#e1c4ff;
+  font-size:11px;
+  text-align:center;
+  font-variant-numeric:tabular-nums;
+}
 
 </style>
  </head>
@@ -1293,6 +1316,7 @@ button.shortfall:disabled {
        </div>
        </div>
        <div class="ability-grid" id="battleCommands" role="group" aria-label="Command abilities">
+        <small id="objectiveProgress" hidden=""></small>
         <span id="buildCue" hidden="" role="status"></span>
         <button id="boost">Overcharge</button>
         <button id="brace">Shield pulse</button>
@@ -1329,6 +1353,15 @@ button.shortfall:disabled {
        </strong>
       </div>
      </div>
+     <section id="signalCard" hidden="">
+      <div class="eyebrow" id="signalLabel"></div>
+      <h3 id="signalName"></h3>
+      <p id="signalStory"></p>
+      <strong id="signalGoal"></strong>
+      <small id="signalHint"></small>
+      <div id="signalChoices"><button id="takeSignal"></button><button id="bankSignal"></button></div>
+     </section>
+     <small id="signalReceipt" role="status" hidden=""></small>
      <div class="challenge-card">
       <div class="starter-goal" id="starterGoal" hidden="">
        <strong>Build your first interceptor</strong>
@@ -2044,6 +2077,59 @@ function produce(dt) {
 }
 
 
+// ===== src/signals.js =====
+
+
+const signals = [
+    { name: 'Blockade runner', story: 'A courier is racing a closing jump gate.', goal: 'Win within 9 seconds', hint: 'Try Swarm with Plasma Coil.', resource: 'credits' },
+    { name: 'Convoy distress', story: 'A mining convoy needs an escort through hostile space.', goal: 'Win with every formation alive', hint: 'Try Fortress and Titan Plating.', resource: 'ore' },
+    { name: 'Ion harvest', story: 'A research vessel needs a charged shield grid to trap volatile ions.', goal: 'Win with at least 30% total shields', hint: 'Try Flux Siphon or time Shield Pulse.', resource: 'aether' },
+    { name: 'Silent running', story: 'Smugglers need a patrol cleared without a command transmission.', goal: 'Win without commander abilities', hint: 'Try Siege with Storm Reactor.', resource: 'credits' }
+];
+
+function resolveSignal(m, at) {
+    if (m.contract) {
+        const { id, amount } = m.contract;
+        const { resource, name } = signals[id];
+        const shields = m.allies.reduce((sum,u) => sum + u.shield, 0);
+        const capacity = m.allies.reduce((sum,u) => sum + u.maxShield, 0);
+        const passed = m.result === 'win' && [
+            (m.resolvedAt ?? at) - m.start <= 9000,
+            m.allies.every(u => u.hp > 0),
+            shields >= capacity * .3,
+            !m.commandUsed
+        ][id];
+        if (passed) s[resource] += amount * 4;
+        s.signalReceipt = { name, resource, amount: passed ? amount * 4 : 0 };
+        m.contract = null;
+    }
+    if (m.result !== 'win' || s.signal) return;
+    // One pending choice at a time, including during offline simulation.
+    s.signalWins = (s.signalWins || 0) + 1;
+    if (s.signalWins < (s.signalInterval || 2)) return;
+    const roll = Math.imul((at ^ (at >>> 16) ^ s.kills) | 0, 0x9e3779b1) >>> 0;
+    const options = signals.map((_, i) => i).filter(i => i !== s.previousSignal);
+    const id = options[roll % options.length];
+    s.previousSignal = id;
+    s.signalInterval = 4 + ((roll >>> 12) % 4);
+    s.signalWins = 0;
+    s.signal = { id, amount: foe(m.i)[signals[id].resource] * 2 };
+}
+
+function chooseSignal(accept) {
+    const offer = s.signal;
+    if (!offer || offer.accepted) return;
+    if (accept) {
+        offer.accepted = true;
+        return;
+    }
+    const { resource, name } = signals[offer.id];
+    s[resource] += offer.amount;
+    s.signalReceipt = { name, resource, amount: offer.amount };
+    s.signal = null;
+}
+
+
 // ===== src/loadout.js =====
 
 const doctrines = {
@@ -2311,6 +2397,15 @@ function disruptBossSurge(m, at) {
 }
 
 function bossShotMultiplier(m, a, b, at, stance) {
+    const multiplier = protocolMultiplier(m, a, b, at, stance);
+    if (!m.boss || a.id[0] !== 'A') return multiplier;
+    const region = Math.floor(m.i / 10);
+    const screened = region === 1 && b.shield && m.build?.core !== 'prism';
+    const armored = region >= 5 && !b.shield && m.build?.doctrine !== 'siege';
+    return screened || armored ? .8 * multiplier : multiplier;
+}
+
+function protocolMultiplier(m, a, b, at, stance) {
     const move = m.bossMove;
     if (!move?.resolved || move.disrupted || at >= move.endsAt || a.id[0] !== 'A') return 1;
     switch (bossProtocol(m.i)?.kind) {
@@ -2352,8 +2447,59 @@ function bossCounter(m, at, cooldowns) {
         fraction: remaining / (active ? move.endsAt - move.readyAt : windupMs) };
 }
 
+// Regional traits work alongside the telegraphed commander counters.
+const traits = [
+    'Feeding frenzy · After 5s, the Leviathan drains 10% of your remaining shields to repair its hull. Burst it down early.',
+    'Ghost screen · Shielded ghosts take 20% less weapon damage. Prism Array cuts through the screen.',
+    'Repair network · At 5s, surviving ships repair 12% hull. Focus weakened targets.',
+    'Volatile wrecks · Each destroyed formation strips 4% of remaining allied shields. Bring Flux Siphon.',
+    'Tidal crush · Every 4s, unshielded allies lose 7% hull. Keep shields online with Fortress.',
+    'Reactive armor · Exposed enemies resist 20% of weapon damage. Siege bypasses this armor.'
+];
+
+function regionalTrait(i) {
+    return (i + 1) % 5 === 0 ? traits[Math.min(5, Math.floor(i / 10))] : '';
+}
+
+function stepRegionalTrait(m, at) {
+    if (!m.boss) return;
+    const age = at - m.start;
+    const region = Math.floor(m.i / 10);
+    const enemies = alive(m.enemies), allies = alive(m.allies);
+    if (!enemies.length || !allies.length) return;
+    let text;
+    if (region === 0 && age === 5000) {
+        let drained = 0;
+        for (const u of allies) {
+            drained += u.shield * .1;
+            u.shield *= .9;
+        }
+        const host = enemies.reduce((a,b) => a.maxHp > b.maxHp ? a : b);
+        host.hp = Math.min(host.maxHp, host.hp + Math.min(drained, host.maxHp * .15));
+        text = drained ? 'Feeding frenzy · Shields drained' : 'Feeding frenzy · No shields to drain';
+    } else if (region === 2 && age === 5000) {
+        for (const u of enemies) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * .12);
+        text = 'Repair network · Hostile hulls restored';
+    } else if (region === 3) {
+        const wrecks = m.enemies.filter(u => u.dead === at).length;
+        if (!wrecks) return;
+        for (const u of allies) u.shield *= .96 ** wrecks;
+        text = 'Volatile wrecks · Shield drain ×' + wrecks;
+    } else if (region === 4 && age % 4000 === 0) {
+        for (const u of allies) {
+            if (u.shield > 0) continue;
+            u.hp = Math.max(0, u.hp - u.maxHp * .07);
+            if (!u.hp) u.dead = at;
+            text = 'Tidal crush · Hull damage';
+        }
+        text ||= 'Tidal crush · Absorbed';
+    }
+    if (text) m.pulse = { at, text };
+}
+
 
 // ===== src/combat.js =====
+
 
 // Battle lifecycle, targeting, projectile scheduling and damage resolution.
 
@@ -2391,7 +2537,9 @@ function startBattle(at, challenge = false, target = null) {
     normalizeFleet(enemies, ep);
     scheduleOpeningFire(allies, at, i);
     scheduleOpeningFire(enemies, at, i);
-    s.mission = { build: deployedBuild(), i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
+    const contract = challenge && s.signal?.accepted ? s.signal : null;
+    if (contract) s.signal = null;
+    s.mission = { contract, build: deployedBuild(), i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
 }
 function damage(m, a, b, amount, at, kind, splash = false) {
     if (b.hp <= 0 || amount <= 0)
@@ -2485,6 +2633,7 @@ function stepBattle(m, at) {
         return;
     resolveShots(m, at);
     stepLoadout(m, at);
+    stepRegionalTrait(m, at);
     stepBossMove(m, at);
     if (m.boss && m.phase === 1 && health(m.enemies) < .5) {
         m.phase = 2;
@@ -2493,6 +2642,7 @@ function stepBattle(m, at) {
     let own = alive(m.allies).length;
     let enemy = alive(m.enemies).length;
     if (!enemy || !own || at - m.start >= MAX_BATTLE) {
+        m.resolvedAt = at;
         m.result = !enemy && own ? 'win' : 'loss';
         m.pending = [];
         m.end = Math.max(at + (m.result === 'win' ? VICTORY_MS : 1000), m.start + MIN_BATTLE);
@@ -2548,6 +2698,7 @@ function finish(m, at) {
         say((m.challenge ? 'Challenge failed.' : 'Defeat.') + ' Fleet repaired. ' +
             (s.queued ? 'Preparing the queued challenge.' : 'Auto-farming Sector ' + ((s.farmTarget ?? s.sector) + 1) + '.'));
     }
+    resolveSignal(m, at);
     let challenge = !!s.queued;
     let target = Number.isInteger(s.challengeTarget) ? s.challengeTarget : s.highest + 1;
     s.queued = false;
@@ -2626,7 +2777,7 @@ function catchup(from, to) {
         from += skip;
         if (s.mission?.allies) {
             let m = s.mission;
-            for (let k of ['start', 'next', 'end', 'boostUntil', 'braceUntil'])
+            for (let k of ['start', 'resolvedAt', 'next', 'end', 'boostUntil', 'braceUntil'])
                 if (m[k])
                     m[k] += skip;
             if (m.bossMove) {
@@ -2645,6 +2796,51 @@ function catchup(from, to) {
         }
     }
     advance(from, to);
+}
+
+
+// ===== src/signals-ui.js =====
+
+
+
+function bindSignals(act) {
+    $('takeSignal').onclick = () => act(() => chooseSignal(true));
+    $('bankSignal').onclick = () => act(() => chooseSignal(false));
+}
+
+function renderSignals(m) {
+    const receipt = s.signalReceipt;
+    $('objectiveProgress').hidden = !m.contract;
+    const card = m.contract || s.signal;
+    $('signalReceipt').hidden = !receipt;
+    if (receipt) {
+        const result = receipt.amount ? '+' + formatCostValue(receipt.amount) + ' ' + receipt.resource : 'Objective missed · No bonus';
+        const message = receipt.name + ' · ' + result;
+        if ($('signalReceipt').textContent !== message) $('signalReceipt').textContent = message;
+    }
+    $('signalCard').hidden = !card;
+    if (!card) return '';
+    const { name, story, goal, hint, resource } = signals[card.id];
+    const prize = formatCostValue(card.amount * 4) + ' ' + resource;
+    $('signalLabel').textContent = m.contract ? 'OBJECTIVE ACTIVE' : card.accepted ? 'NEXT CHALLENGE' : 'INCOMING SIGNAL';
+    $('signalName').textContent = name;
+    $('signalStory').textContent = story;
+    $('signalGoal').textContent = goal + ' · +' + prize;
+    $('signalHint').textContent = hint + (card.accepted ? '' : ' Take the objective for your next challenge or collect a smaller payout now.');
+    $('signalChoices').hidden = !!card.accepted;
+    $('takeSignal').textContent = 'Accept objective';
+    $('bankSignal').textContent = 'Take ' + formatCostValue(card.amount) + ' ' + resource;
+    if (!m.contract) return card.accepted ? 'Next challenge · ' + name + ' · ' + goal + ' for +' + prize : '';
+    const elapsed = (m.resolvedAt ?? clock.last) - m.start;
+    const progress = [
+        Math.max(0, 9 - elapsed / 1000).toFixed(1) + 's left',
+        m.allies.filter(u => u.hp > 0).length + '/' + m.allies.length + ' alive',
+        Math.floor(100 * m.allies.reduce((n,u) => n + u.shield,0) / m.allies.reduce((n,u) => n + u.maxShield,0)) + '% shields',
+        m.commandUsed ? 'Command detected' : 'Radio silent'
+    ][card.id];
+    $('signalGoal').textContent += ' · ' + progress;
+    $('objectiveProgress').textContent = goal + ' · ' + progress;
+    return name + ' · ' + goal + ' · ' + progress;
 }
 
 
@@ -2975,6 +3171,7 @@ function renderResearch() {
 // ===== src/ui.js =====
 
 
+
 // Main management interface and player input.
 
 
@@ -3053,8 +3250,10 @@ function render() {
         : skipped > 0 ? 'Victory skips ' + skipped + (skipped === 1 ? ' sector.' : ' sectors.') : '';
     const challengeInfo = s.farmTarget !== null ? 'Next battle farms Sector ' + (s.farmTarget + 1) + '.' :
         [matchup, route].filter(Boolean).join(' ');
-    $('skipInfo').textContent = challengeInfo;
-    $('missionChallengeInfo').textContent = challengeInfo;
+    const objective = renderSignals(m);
+    const briefing = [challengeInfo, regionalTrait(challengeTarget)].filter(Boolean).join(' ');
+    $('skipInfo').textContent = briefing;
+    $('missionChallengeInfo').textContent = [briefing, objective].filter(Boolean).join(' ');
     $('missionBar').style.width = m ? 100 * (1 - health(m.enemies)) + '%' : '0%';
     renderFarmPicker(challengeBusy);
     $('missionNote').textContent = fmt(s.kills) + ' victories · ' + fmt(s.losses) + ' defeats. ' + (s.queued ? 'Next battle challenges sector ' + ((s.challengeTarget ?? (s.highest + 1)) + 1) + '.' : m?.challenge ? 'Win to unlock this sector.' : 'Next enemy deploys automatically.');
@@ -3066,7 +3265,7 @@ function render() {
                 ' challenge. An automatic defeat here will send the fleet to a lower sector.';
     }
     renderTactics();
-    const bossCue = bossMoveStatus(m, clock.last);
+    const bossCue = bossMoveStatus(m, clock.last) || (!m.result && regionalTrait(m.i)) || '';
     $('bossCue').hidden = !bossCue;
     if (bossCue && $('bossCue').textContent !== bossCue) {
         $('bossCue').textContent = bossCue;
@@ -3184,6 +3383,7 @@ function bindUI({ tick, save }) {
         save();
     }
     bindLoadout(act);
+    bindSignals(act);
     function buy(k, selection = 1) {
         const quote = purchaseQuote(k, selection);
         if (quote.affordable) {

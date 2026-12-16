@@ -1,10 +1,11 @@
+import { resolveSignal } from './signals.js';
 import { awardCore, deployedBuild, buildMultiplier, coreStrength } from './loadout.js';
 // Battle lifecycle, targeting, projectile scheduling and damage resolution.
 import { s } from './state.js?v=9.6.1';
 import { STEP, MIN_BATTLE, MAX_BATTLE, VICTORY_MS, foe } from './config.js?v=9.6.1';
 import { unit, group, hostileFleet, normalizeFleet, legacyPower, applyShipResearch, alive, total, health } from './fleet.js?v=9.6.1';
 import { fmt, say } from './dom.js?v=9.6.1';
-import { stepBossMove, bossShotMultiplier } from './boss.js?v=9.6.1';
+import { stepBossMove, bossShotMultiplier, stepRegionalTrait } from './boss.js?v=9.6.1-signals';
 // Spread heavy formations across their full reload cycle, not the three
 // shared start slots used by light craft. Keep the same damage and cooldown.
 export function scheduleOpeningFire(units, at, sector) {
@@ -35,7 +36,9 @@ export function startBattle(at, challenge = false, target = null) {
     normalizeFleet(enemies, ep);
     scheduleOpeningFire(allies, at, i);
     scheduleOpeningFire(enemies, at, i);
-    s.mission = { build: deployedBuild(), i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
+    const contract = challenge && s.signal?.accepted ? s.signal : null;
+    if (contract) s.signal = null;
+    s.mission = { contract, build: deployedBuild(), i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
 }
 export function damage(m, a, b, amount, at, kind, splash = false) {
     if (b.hp <= 0 || amount <= 0)
@@ -129,6 +132,7 @@ export function stepBattle(m, at) {
         return;
     resolveShots(m, at);
     stepLoadout(m, at);
+    stepRegionalTrait(m, at);
     stepBossMove(m, at);
     if (m.boss && m.phase === 1 && health(m.enemies) < .5) {
         m.phase = 2;
@@ -137,6 +141,7 @@ export function stepBattle(m, at) {
     let own = alive(m.allies).length;
     let enemy = alive(m.enemies).length;
     if (!enemy || !own || at - m.start >= MAX_BATTLE) {
+        m.resolvedAt = at;
         m.result = !enemy && own ? 'win' : 'loss';
         m.pending = [];
         m.end = Math.max(at + (m.result === 'win' ? VICTORY_MS : 1000), m.start + MIN_BATTLE);
@@ -192,6 +197,7 @@ export function finish(m, at) {
         say((m.challenge ? 'Challenge failed.' : 'Defeat.') + ' Fleet repaired. ' +
             (s.queued ? 'Preparing the queued challenge.' : 'Auto-farming Sector ' + ((s.farmTarget ?? s.sector) + 1) + '.'));
     }
+    resolveSignal(m, at);
     let challenge = !!s.queued;
     let target = Number.isInteger(s.challengeTarget) ? s.challengeTarget : s.highest + 1;
     s.queued = false;

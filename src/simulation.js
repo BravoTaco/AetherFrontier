@@ -2,7 +2,7 @@
 import { s } from './state.js?v=9.6.1';
 import { STEP } from './config.js?v=9.6.1';
 import { produce } from './economy.js?v=9.6.1';
-import { startBattle, stepBattle, finish } from './combat.js?v=9.6.1-loot';
+import { startBattle, stepBattle, finish } from './combat.js?v=9.6.1-signals';
 export function advance(from, to) {
     if (!s.mission || !s.mission.allies)
         startBattle(from);
@@ -30,7 +30,7 @@ export function catchup(from, to) {
         from += skip;
         if (s.mission?.allies) {
             let m = s.mission;
-            for (let k of ['start', 'next', 'end', 'boostUntil', 'braceUntil'])
+            for (let k of ['start', 'resolvedAt', 'next', 'end', 'boostUntil', 'braceUntil'])
                 if (m[k])
                     m[k] += skip;
             if (m.bossMove) {

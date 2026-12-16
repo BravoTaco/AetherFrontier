@@ -7,7 +7,7 @@
   <title>
    Aether Frontier | Command
   </title>
-  <link href="styles/game.css?v=9.6.1-loot" rel="stylesheet"/>
+  <link href="styles/game.css?v=9.6.1-signals" rel="stylesheet"/>
  </head>
  <body>
   <main class="game-shell">
@@ -169,6 +169,7 @@
        </div>
        </div>
        <div class="ability-grid" id="battleCommands" role="group" aria-label="Command abilities">
+        <small id="objectiveProgress" hidden=""></small>
         <span id="buildCue" hidden="" role="status"></span>
         <button id="boost">Overcharge</button>
         <button id="brace">Shield pulse</button>
@@ -205,6 +206,15 @@
        </strong>
       </div>
      </div>
+     <section id="signalCard" hidden="">
+      <div class="eyebrow" id="signalLabel"></div>
+      <h3 id="signalName"></h3>
+      <p id="signalStory"></p>
+      <strong id="signalGoal"></strong>
+      <small id="signalHint"></small>
+      <div id="signalChoices"><button id="takeSignal"></button><button id="bankSignal"></button></div>
+     </section>
+     <small id="signalReceipt" role="status" hidden=""></small>
      <div class="challenge-card">
       <div class="starter-goal" id="starterGoal" hidden="">
        <strong>Build your first interceptor</strong>
@@ -775,7 +785,7 @@
     </button>
    </nav>
   </main>
-  <script src="src/main.js?v=9.6.1-loot" type="module">
+  <script src="src/main.js?v=9.6.1-signals" type="module">
   </script>
  </body>
 </html>

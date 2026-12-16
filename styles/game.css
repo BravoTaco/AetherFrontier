@@ -1120,3 +1120,26 @@ button.shortfall:disabled {
   #buildCue:not([hidden]) { animation:core-in .24s ease-out; }
   @keyframes core-in { from { opacity:0; transform:translate(-50%,6px); } }
 }
+#signalCard {
+  padding:14px;
+  margin:10px 0;
+  background:linear-gradient(115deg,#29213a,#131e30);
+  border:1px solid #746097;
+  border-radius:12px;
+  font-size:13px;
+  line-height:1.45;
+}
+#signalCard .eyebrow { color:#d5afff; }
+#signalCard h3,#signalCard p { margin:5px 0; }
+#signalCard strong { color:#ffda8c; }
+#signalCard small,#signalReceipt:not([hidden]) { display:block; margin:6px 0; color:#bbd5e5; }
+#signalChoices:not([hidden]) { display:flex; flex-wrap:wrap; gap:7px; }
+#signalChoices button { flex:1 1 130px; }
+#takeSignal { background:#483569; border-color:#b490ed; }
+#objectiveProgress {
+  grid-column:1/-1;
+  color:#e1c4ff;
+  font-size:11px;
+  text-align:center;
+  font-variant-numeric:tabular-nums;
+}
