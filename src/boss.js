@@ -1,11 +1,12 @@
 // Regional boss moves share one telegraph and use the same clock as combat.
 import { alive, health } from './fleet.js?v=9.6.1';
 
+const windupMs = 2000;
 const protocols = [
     null,
     { name: 'Sensor veil', hint: 'Use Overcharge to cut through the veil.', kind: 'veil', duration: 4000 },
     { name: 'Relic lance', hint: 'Use Shield Pulse before the lance fires.', kind: 'lance', duration: 0 },
-    { name: 'Corruption surge', hint: 'Hold Barrage to disrupt the shield surge.', kind: 'surge', duration: 4000 },
+    { name: 'Corruption surge', hint: 'Use Barrage to disrupt the shield surge.', kind: 'surge', duration: 4000 },
     { name: 'Gravity shear', hint: 'Use Shield Pulse to protect your shields.', kind: 'shear', duration: 0 },
     { name: 'Core lockdown', hint: 'Target heavy ships to break the core formation.', kind: 'lockdown', duration: 4000 }
 ];
@@ -20,7 +21,7 @@ export function stepBossMove(m, at) {
     if (!protocol) return;
     if (!m.bossMove) {
         if (health(m.enemies) <= .65 && alive(m.enemies).length > 0)
-            m.bossMove = { readyAt: at + 2000, endsAt: at + 2000 + protocol.duration, resolved: false, disrupted: false };
+            m.bossMove = { readyAt: at + windupMs, endsAt: at + windupMs + protocol.duration, resolved: false, disrupted: false };
         return;
     }
     const move = m.bossMove;
@@ -74,4 +75,22 @@ export function bossMoveStatus(m, at) {
         return protocol.name + ' in ' + Math.ceil((move.readyAt - at) / 1000) + 's · ' + protocol.hint;
     if (at < move.endsAt) return protocol.name + ' active · ' + protocol.hint;
     return protocol.name + (protocol.duration ? ' ended' : ' fired');
+}
+
+export function bossCounter(m, at, cooldowns) {
+    const move = m.bossMove;
+    if (!m.boss || m.result || !move || move.disrupted || at >= move.endsAt) return null;
+    const kind = bossProtocol(m.i)?.kind;
+    const key = { veil: 'boost', lance: 'brace', shear: 'brace', surge: 'barrage' }[kind];
+    if (!key) return null;
+    const active = at >= move.readyAt;
+    const deadline = active ? move.endsAt : move.readyAt;
+    const remaining = deadline - at;
+    const ready = cooldowns[key] || 0;
+    const covered = key === 'brace' && m.braceUntil > move.readyAt ||
+        key === 'boost' && m.boostUntil >= move.endsAt;
+    const label = covered ? 'Covered' : ready <= at ? 'Use now' :
+        ready < deadline ? 'In time' : ready < move.endsAt ? 'After onset' : 'Too late';
+    return { key, label, active, seconds: (Math.ceil(remaining / 100) / 10).toFixed(1),
+        fraction: remaining / (active ? move.endsAt - move.readyAt : windupMs) };
 }

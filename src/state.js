@@ -1,6 +1,6 @@
 // The single authoritative game state and save format.
 const KEY = 'aether-frontier-v1';
-const fresh = () => ({ ore: 0, aether: 0, credits: 0, drone: 0, refinery: 0, trade: 0, laser: 0, research: 0, tech: {}, fighter: 0, frigate: 0, dread: 0, xp: 0, unlocked: 0, sector: 0, mission: null, refineryOn: true, tradeOn: true, last: Date.now(), version: 7, kills: 0, queued: false, challengeTarget: null, highest: 0, losses: 0, stance: "balanced", cooldowns: {}, battleSeconds: 12, assistedFarms: [], farmResults: {}, farmTarget: null });
+const fresh = () => ({ cores: {}, core: null, doctrine: null, discovery: null, ore: 0, aether: 0, credits: 0, drone: 0, refinery: 0, trade: 0, laser: 0, research: 0, tech: {}, fighter: 0, frigate: 0, dread: 0, xp: 0, unlocked: 0, sector: 0, mission: null, refineryOn: true, tradeOn: true, last: Date.now(), version: 7, kills: 0, queued: false, challengeTarget: null, highest: 0, losses: 0, stance: "balanced", cooldowns: {}, battleSeconds: 12, assistedFarms: [], farmResults: {}, farmTarget: null });
 export let s = fresh();
 let storage = true;
 export function loadGame() {

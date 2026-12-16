@@ -37,3 +37,16 @@ export function renderEconomy() {
     $('aeWarning').textContent = r.aeDemand > r.aeIn + 1e-7 ? (s.aether > 1e-7 ? '⚠ Aether stockpile draining. Trade output will slow when empty.' : '⚠ Trade beacons starved of aether (' + rateText(r.aeOut).replace('+', '') + '/' + r.aeDemand + ' aether/s supplied).') : '';
 }
 export { costText };
+
+export function purchaseShortfall(cost) {
+    const stock = [s.ore, s.aether, s.credits];
+    return costText(cost.map((amount, i) => Math.max(0, Math.ceil(amount - stock[i] - 1e-8))));
+}
+export function showShortfall(button, cost) {
+    const missing = cost && purchaseShortfall(cost);
+    button.classList.toggle('shortfall', !!missing);
+    if (!missing) return;
+    const line = document.createElement('small');
+    line.textContent = 'Still need ' + missing;
+    button.append(line);
+}

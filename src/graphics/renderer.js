@@ -192,6 +192,7 @@ function frame(ms) {
         const b = map[e.b];
         if (!b || b.transit?.phase==='departure') continue;
         const impactQuality=e.visualOnly?secondaryQuality:quality;
+        if (e.kind === 'arc' && map[e.a]) drawStormArc(ctx, map[e.a], b, wall - e.at);
         if (e.kind === 'shieldRestore') shieldRecharge(ctx, b, e, wall - e.at, impactQuality, region);
         if (e.kind === 'impact') {
             if (e.shield) shieldImpact(ctx, b, e, wall - e.at, impactQuality, region, map[e.shieldSource || e.a], map[e.breakSource]);
@@ -332,4 +333,30 @@ export function startRenderer() {
         inspect();
     });
     requestAnimationFrame(frame);
+}
+
+function drawStormArc(ctx, a, b, age) {
+    if (age < 0 || age > 520) return;
+    ctx.save();
+    ctx.globalAlpha = 1 - age / 520;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    const amplitude = Math.min(10, Math.hypot(b.y - a.y, b.x - a.x) / 6);
+    for (let i = 1; i < 12; i++) {
+        const offset = amplitude * Math.sin(i * 17 + Math.floor(age / 80) * 3);
+        ctx.lineTo(a.x + (b.x - a.x) * i / 12 - offset * Math.sin(angle),
+            a.y + (b.y - a.y) * i / 12 + offset * Math.cos(angle));
+    }
+    ctx.lineTo(b.x, b.y);
+    ctx.shadowColor = '#9966ff';
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = '#aa79ff';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.strokeStyle = '#f1ffff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
 }

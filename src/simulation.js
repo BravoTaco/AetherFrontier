@@ -2,7 +2,7 @@
 import { s } from './state.js?v=9.6.1';
 import { STEP } from './config.js?v=9.6.1';
 import { produce } from './economy.js?v=9.6.1';
-import { startBattle, stepBattle, finish } from './combat.js?v=9.6.1';
+import { startBattle, stepBattle, finish } from './combat.js?v=9.6.1-loot';
 export function advance(from, to) {
     if (!s.mission || !s.mission.allies)
         startBattle(from);

@@ -3,7 +3,7 @@ import { s } from './state.js?v=9.6.1';
 import { STEP } from './config.js?v=9.6.1';
 import { commandBuffs } from './research.js?v=9.6.1';
 import { alive, power } from './fleet.js?v=9.6.1';
-import { launch } from './combat.js?v=9.6.1';
+import { launch } from './combat.js?v=9.6.1-loot';
 import { say } from './dom.js?v=9.6.1';
 import { disruptBossSurge } from './boss.js?v=9.6.1';
 export function ability(k, now) {

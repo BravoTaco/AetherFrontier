@@ -1,3 +1,4 @@
+import { bindLoadout, renderLoadout } from './loadout-ui.js';
 import { visualFleetCount } from './graphics/visual-fleet.js?v=9.6.1';
 // Main management interface and player input.
 import { s, clock, resetState } from './state.js?v=9.6.1';
@@ -5,17 +6,18 @@ import { $, fmt, say } from './dom.js?v=9.6.1';
 import { foe, enemyPlan } from './config.js?v=9.6.1';
 import { power, powerAt, recommended, level, alive, health } from './fleet.js?v=9.6.1';
 import { costs, can, pay, purchaseQuote } from './economy.js?v=9.6.1';
-import { costText, renderEconomy } from './economy-ui.js?v=9.6.1-compact-prices';
-import { startBattle } from './combat.js?v=9.6.1';
-import { ability } from './abilities.js?v=9.6.1';
-import { bindResearch, renderResearch } from './research-ui.js?v=9.6.1-compact-prices';
-import { bossMoveStatus } from './boss.js?v=9.6.1';
+import { costText, renderEconomy, showShortfall } from './economy-ui.js?v=9.6.1-cues';
+import { startBattle } from './combat.js?v=9.6.1-loot';
+import { ability } from './abilities.js?v=9.6.1-loot';
+import { bindResearch, renderResearch } from './research-ui.js?v=9.6.1-cues';
+import { bossMoveStatus, bossCounter } from './boss.js?v=9.6.1-cues';
 let renderedMission = null;
 const batchSize = button => $(button.closest('#industry') ? 'industryBatch' : 'shipBatch').value;
 export function render() {
     for (let k of ['ore', 'aether', 'credits'])
         $(k).textContent = fmt(s[k]);
     renderEconomy();
+    renderLoadout();
     renderResearch();
     $('level').textContent = 'LVL ' + level();
     $('rank').textContent = fmt(s.xp) + ' XP';
@@ -29,6 +31,7 @@ export function render() {
         b.textContent = !quote.quantity ? 'None affordable' :
             (quote.quantity > 1 ? 'Buy ×' + quote.quantity + ' · ' : '') + costText(quote.cost);
         b.disabled = !quote.affordable;
+        showShortfall(b, b.disabled && (quote.quantity ? quote.cost : costs(b.dataset.buy)));
     }
     const rosterPower = power();
     $('power').textContent = fmt(rosterPower);
@@ -160,10 +163,19 @@ function renderSectorMap() {
 }
 function renderTactics() {
     let m = s.mission;
+    const cue = bossCounter(m, clock.last, s.cooldowns);
     for (let [k, n] of [['boost', 'Overcharge'], ['brace', 'Shield pulse'], ['barrage', 'Barrage']]) {
         let sec = Math.ceil(Math.max(0, (s.cooldowns[k] || 0) - clock.last) / 1000);
         $(k).textContent = n + (sec ? ' · ' + sec + 's' : '');
-        $(k).disabled = !!m.result || sec > 0;
+        const button = $(k);
+        button.disabled = !!m.result || sec > 0;
+        button.classList.toggle('counter', cue?.key === k);
+        if (cue?.key === k) {
+            button.style.setProperty('--remaining', cue.fraction * 100 + '%');
+            const line = document.createElement('small');
+            line.textContent = cue.label + ' · ' + cue.seconds + 's' + (cue.active ? ' left' : '');
+            button.append(line);
+        }
     }
     $('stance').value = s.stance;
     const tactical = $('tacticalToggle').getAttribute('aria-pressed') === 'true';
@@ -196,6 +208,7 @@ export function bindUI({ tick, save }) {
         render();
         save();
     }
+    bindLoadout(act);
     function buy(k, selection = 1) {
         const quote = purchaseQuote(k, selection);
         if (quote.affordable) {

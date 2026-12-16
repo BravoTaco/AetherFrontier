@@ -7,7 +7,7 @@
   <title>
    Aether Frontier | Command
   </title>
-  <link href="styles/game.css?v=9.6.1-tactical-board" rel="stylesheet"/>
+  <link href="styles/game.css?v=9.6.1-loot" rel="stylesheet"/>
  </head>
  <body>
   <main class="game-shell">
@@ -169,6 +169,7 @@
        </div>
        </div>
        <div class="ability-grid" id="battleCommands" role="group" aria-label="Command abilities">
+        <span id="buildCue" hidden="" role="status"></span>
         <button id="boost">Overcharge</button>
         <button id="brace">Shield pulse</button>
         <button id="barrage">Barrage</button>
@@ -185,6 +186,7 @@
      <div class="inspect" hidden="" id="shipInspect">
      </div>
      <p class="farm-risk" hidden="" id="combatFarmRisk"></p>
+     <button id="openBuild"><b id="activeBuild"></b><small id="latestCore"></small></button>
      <div class="combat-summary">
       <div>
        <small>
@@ -459,6 +461,14 @@
       <small id="visualCount">
       </small>
      </div>
+     <details id="loadout">
+      <summary>Fleet loadout <b id="buildName"></b></summary>
+      <p>Pick one specialization and one core. Switch freely for the next battle. Conditional bonuses are excluded from fleet power.</p>
+      <div id="doctrines"></div>
+      <h3>Reactor cores</h3>
+      <p>Your first core equips automatically. Boss wins always drop a core until all reach rank 3. Other wins have a 15% chance. Copies upgrade the core.</p>
+      <div id="coreList"></div>
+     </details>
      <h3 class="list-heading">
       Fleet construction
      </h3>
@@ -765,7 +775,7 @@
     </button>
    </nav>
   </main>
-  <script src="src/main.js?v=9.6.1-tactical-board" type="module">
+  <script src="src/main.js?v=9.6.1-loot" type="module">
   </script>
  </body>
 </html>

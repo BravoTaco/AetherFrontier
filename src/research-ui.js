@@ -1,3 +1,4 @@
+import { showShortfall } from './economy-ui.js?v=9.6.1-cues';
 // Research screen: live previews use the same calculation as combat recommendations.
 import { s } from './state.js?v=9.6.1';
 import { $, fmt, say, formatCostValue } from './dom.js?v=9.6.1-compact-prices';
@@ -77,5 +78,6 @@ export function renderResearch() {
         button.disabled = !affordable;
         button.textContent = maxed ? 'Fully researched' : !quantity ? 'No affordable ranks' :
             'Research' + (quantity > 1 ? ' ×' + quantity : '') + ' · ' + formatCostValue(credits) + ' cr';
+        showShortfall(button, !maxed && !affordable && (quantity ? [0, 0, credits] : techQuote(key).cost));
     }
 }

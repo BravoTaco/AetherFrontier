@@ -1062,6 +1062,75 @@ body { overflow-x: clip; touch-action: pan-y; }
 @keyframes tech-confirm { 0%,20% { border-color:var(--cyan); box-shadow:0 0 17px #65e4d24d, inset 0 0 18px #65e4d21a; } 100% { box-shadow:none; } }
 @media(prefers-reduced-motion:reduce) { .tech-purchased { animation:none; } }
 
+button.shortfall:disabled {
+  opacity:1;
+  background:#14212b;
+  color:#9fb2bf;
+  border-color:#34434e;
+}
+.shortfall small,.ability-grid .counter small {
+  display:block;
+  color:#ffd58b;
+  font-size:11px;
+  margin-top:3px;
+  font-variant-numeric:tabular-nums;
+}
+.ability-grid button.counter {
+  opacity:1;
+  border-color:#ffc967;
+  background:linear-gradient(#ffc967,#ffc967) left bottom / var(--remaining) 3px no-repeat,#392c20;
+}
+.ability-grid button.counter:disabled { color:#bdc6cc; background-color:#202733; }
+
+#openBuild,#loadout {
+  display:block;
+  width:100%;
+  margin:10px 0;
+  padding:12px;
+  text-align:left;
+  background:linear-gradient(115deg,#142e3d,#101727);
+  border:1px solid #335166;
+  border-radius:12px;
+}
+#loadout summary { font-weight:700; cursor:pointer; font-size:14px; }
+#buildName,#latestCore { display:block; margin-top:5px; font-size:12px; color:var(--cyan); }
+#loadout p,#loadout small { font-size:12px; line-height:1.45; color:#afc3d1; }
+#coreList,#doctrines { display:grid; gap:7px; grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr)); }
+#loadout button { text-align:left; padding:10px; background:#0d1a28; }
+#loadout button:disabled { opacity:.72; }
+#loadout button[aria-pressed=true] { border-color:var(--cyan); background:#13383f; }
+#loadout button[aria-pressed=true] b:before { content:'✓ '; color:var(--cyan); }
+#loadout b,#loadout small { display:block; margin-top:4px; }
+#coreList span { font-size:10px; letter-spacing:1px; text-transform:uppercase; color:var(--tier); }
+.tier-Common { --tier:#b8cbd9; }
+.tier-Rare { --tier:#79c6ff; }
+.tier-Epic { --tier:#d5a6ff; }
+.tier-Legendary { --tier:#ffce6e; }
+#latestCore[class*="tier-"] { color:var(--tier); }
+#battleCommands { position:relative; }
+#buildCue {
+  position:absolute;
+  z-index:4;
+  bottom:calc(100% + 6px);
+  left:50%;
+  transform:translateX(-50%);
+  width:max-content;
+  max-width:95%;
+  pointer-events:none;
+  background:#071422ee;
+  border:1px solid currentColor;
+  border-radius:20px;
+  color:var(--tier,var(--cyan));
+  padding:6px 12px;
+  font:700 12px system-ui;
+  text-align:center;
+}
+#tacticalCommands #buildCue { top:calc(100% + 8px); bottom:auto; }
+@media (prefers-reduced-motion:no-preference) {
+  #buildCue:not([hidden]) { animation:core-in .24s ease-out; }
+  @keyframes core-in { from { opacity:0; transform:translate(-50%,6px); } }
+}
+
 </style>
  </head>
  <body>
@@ -1224,6 +1293,7 @@ body { overflow-x: clip; touch-action: pan-y; }
        </div>
        </div>
        <div class="ability-grid" id="battleCommands" role="group" aria-label="Command abilities">
+        <span id="buildCue" hidden="" role="status"></span>
         <button id="boost">Overcharge</button>
         <button id="brace">Shield pulse</button>
         <button id="barrage">Barrage</button>
@@ -1240,6 +1310,7 @@ body { overflow-x: clip; touch-action: pan-y; }
      <div class="inspect" hidden="" id="shipInspect">
      </div>
      <p class="farm-risk" hidden="" id="combatFarmRisk"></p>
+     <button id="openBuild"><b id="activeBuild"></b><small id="latestCore"></small></button>
      <div class="combat-summary">
       <div>
        <small>
@@ -1514,6 +1585,14 @@ body { overflow-x: clip; touch-action: pan-y; }
       <small id="visualCount">
       </small>
      </div>
+     <details id="loadout">
+      <summary>Fleet loadout <b id="buildName"></b></summary>
+      <p>Pick one specialization and one core. Switch freely for the next battle. Conditional bonuses are excluded from fleet power.</p>
+      <div id="doctrines"></div>
+      <h3>Reactor cores</h3>
+      <p>Your first core equips automatically. Boss wins always drop a core until all reach rank 3. Other wins have a 15% chance. Copies upgrade the core.</p>
+      <div id="coreList"></div>
+     </details>
      <h3 class="list-heading">
       Fleet construction
      </h3>
@@ -1825,7 +1904,7 @@ body { overflow-x: clip; touch-action: pan-y; }
 // ===== src/state.js =====
 // The single authoritative game state and save format.
 const KEY = 'aether-frontier-v1';
-const fresh = () => ({ ore: 0, aether: 0, credits: 0, drone: 0, refinery: 0, trade: 0, laser: 0, research: 0, tech: {}, fighter: 0, frigate: 0, dread: 0, xp: 0, unlocked: 0, sector: 0, mission: null, refineryOn: true, tradeOn: true, last: Date.now(), version: 7, kills: 0, queued: false, challengeTarget: null, highest: 0, losses: 0, stance: "balanced", cooldowns: {}, battleSeconds: 12, assistedFarms: [], farmResults: {}, farmTarget: null });
+const fresh = () => ({ cores: {}, core: null, doctrine: null, discovery: null, ore: 0, aether: 0, credits: 0, drone: 0, refinery: 0, trade: 0, laser: 0, research: 0, tech: {}, fighter: 0, frigate: 0, dread: 0, xp: 0, unlocked: 0, sector: 0, mission: null, refineryOn: true, tradeOn: true, last: Date.now(), version: 7, kills: 0, queued: false, challengeTarget: null, highest: 0, losses: 0, stance: "balanced", cooldowns: {}, battleSeconds: 12, assistedFarms: [], farmResults: {}, farmTarget: null });
 let s = fresh();
 let storage = true;
 function loadGame() {
@@ -1962,6 +2041,83 @@ function produce(dt) {
         if (s.aether < 1e-7)
             s.aether = 0;
     }
+}
+
+
+// ===== src/loadout.js =====
+
+const doctrines = {
+    swarm: ['Swarm', 'Fighters deal 25% more damage for the first 5s.'],
+    fortress: ['Fortress', 'At 5s, surviving formations recover 25% of their shields.'],
+    siege: ['Siege', 'Frigates and dreadnoughts deal 20% more damage to targets without shields.']
+};
+
+// Weight controls discovery frequency. Each copy improves the same core.
+const cores = {
+    plasma: ['Plasma Coil', 'Common', 35, n => '+' + n + '% damage for the first 5s'],
+    armor: ['Titan Plating', 'Common', 35, n => 'Take ' + n + '% less damage below half hull'],
+    prism: ['Prism Array', 'Rare', 18, n => '+' + n * 2 + '% damage against shields'],
+    siphon: ['Flux Siphon', 'Rare', 12, n => 'Recover ' + n + '% shields every 4s'],
+    nova: ['Nova Lens', 'Epic', 5, n => '+' + n * 4 + '% critical damage'],
+    arc: ['Storm Reactor', 'Legendary', 1, n => 'Every 3s, arc through 3 foes for ' + n * 2 + '% of fleet DPS each']
+};
+const coreStrength = rank => 6 + rank * 2;
+
+// Seed each battle independently so saved fights replay identically offline.
+function lootRoll(seed) {
+    return () => {
+        let t = seed = (seed + 0x6D2B79F5) | 0;
+        t = Math.imul(t ^ t >>> 15, t | 1);
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+}
+
+function awardCore(battle, random = lootRoll(battle.start ^ battle.i)) {
+    const ranks = s.cores;
+    if (!battle.boss && Object.keys(ranks).length && random() >= .15) return;
+    const pool = Object.keys(cores).filter(key => (key !== 'arc' || battle.boss || ranks.arc) && (ranks[key] || 0) < 3);
+    if (!pool.length) return;
+    let roll = random() * pool.reduce((sum, key) => sum + cores[key][2], 0);
+    const key = battle.boss && !ranks.arc ? 'arc' :
+        pool.find(id => (roll -= cores[id][2]) < 0) || pool.at(-1);
+    ranks[key] = (ranks[key] || 0) + 1;
+    if (!s.core) s.core = key;
+    s.discovery = { at: battle.end, key, sector: battle.i + 1, rank: ranks[key] };
+}
+
+function deployedBuild() {
+    return { doctrine: s.doctrine, core: s.core, rank: s.cores[s.core] || 0 };
+}
+
+function buildMultiplier(m, a, b, at, crit) {
+    if (!m.build) return 1;
+    const { doctrine, core, rank } = m.build;
+    const bonus = coreStrength(rank) / 100;
+    const friendly = a.id[0] === 'A';
+    const opening = at - m.start <= 5000;
+    let factor = 1;
+    const effects = [];
+    if (!friendly) {
+        if (core === 'armor' && b.hp < b.maxHp / 2) {
+            factor -= bonus;
+            effects.push(cores[core][0]);
+        }
+    } else {
+        if (doctrine === 'swarm' && opening && a.type === 'fighter') factor *= 1.25;
+        if (doctrine === 'siege' && !b.shield && ['frigate','dread'].includes(a.type)) factor *= 1.2;
+        if (factor !== 1) effects.push(doctrines[doctrine][0]);
+        const before = factor;
+        if (core === 'plasma' && opening) factor *= 1 + bonus;
+        if (core === 'prism' && b.shield) factor *= 1 + bonus * 2;
+        if (core === 'nova' && crit) factor *= 1 + bonus * 4;
+        if (before !== factor) effects.push(cores[core][0]);
+    }
+    if (effects.length && (!m.pulse || at - m.pulse.at >= 2000)) {
+        const change = (friendly ? '+' : '') + Math.round((factor - 1) * 100);
+        m.pulse = { at, text: effects.join(' + ') + ' · ' + change + (friendly ? '% shot damage' : '% incoming damage') };
+    }
+    return factor;
 }
 
 
@@ -2102,11 +2258,12 @@ const health = arr => (total(arr, 'hp') + total(arr, 'shield')) / Math.max(.001,
 // ===== src/boss.js =====
 // Regional boss moves share one telegraph and use the same clock as combat.
 
+const windupMs = 2000;
 const protocols = [
     null,
     { name: 'Sensor veil', hint: 'Use Overcharge to cut through the veil.', kind: 'veil', duration: 4000 },
     { name: 'Relic lance', hint: 'Use Shield Pulse before the lance fires.', kind: 'lance', duration: 0 },
-    { name: 'Corruption surge', hint: 'Hold Barrage to disrupt the shield surge.', kind: 'surge', duration: 4000 },
+    { name: 'Corruption surge', hint: 'Use Barrage to disrupt the shield surge.', kind: 'surge', duration: 4000 },
     { name: 'Gravity shear', hint: 'Use Shield Pulse to protect your shields.', kind: 'shear', duration: 0 },
     { name: 'Core lockdown', hint: 'Target heavy ships to break the core formation.', kind: 'lockdown', duration: 4000 }
 ];
@@ -2121,7 +2278,7 @@ function stepBossMove(m, at) {
     if (!protocol) return;
     if (!m.bossMove) {
         if (health(m.enemies) <= .65 && alive(m.enemies).length > 0)
-            m.bossMove = { readyAt: at + 2000, endsAt: at + 2000 + protocol.duration, resolved: false, disrupted: false };
+            m.bossMove = { readyAt: at + windupMs, endsAt: at + windupMs + protocol.duration, resolved: false, disrupted: false };
         return;
     }
     const move = m.bossMove;
@@ -2177,8 +2334,27 @@ function bossMoveStatus(m, at) {
     return protocol.name + (protocol.duration ? ' ended' : ' fired');
 }
 
+function bossCounter(m, at, cooldowns) {
+    const move = m.bossMove;
+    if (!m.boss || m.result || !move || move.disrupted || at >= move.endsAt) return null;
+    const kind = bossProtocol(m.i)?.kind;
+    const key = { veil: 'boost', lance: 'brace', shear: 'brace', surge: 'barrage' }[kind];
+    if (!key) return null;
+    const active = at >= move.readyAt;
+    const deadline = active ? move.endsAt : move.readyAt;
+    const remaining = deadline - at;
+    const ready = cooldowns[key] || 0;
+    const covered = key === 'brace' && m.braceUntil > move.readyAt ||
+        key === 'boost' && m.boostUntil >= move.endsAt;
+    const label = covered ? 'Covered' : ready <= at ? 'Use now' :
+        ready < deadline ? 'In time' : ready < move.endsAt ? 'After onset' : 'Too late';
+    return { key, label, active, seconds: (Math.ceil(remaining / 100) / 10).toFixed(1),
+        fraction: remaining / (active ? move.endsAt - move.readyAt : windupMs) };
+}
+
 
 // ===== src/combat.js =====
+
 // Battle lifecycle, targeting, projectile scheduling and damage resolution.
 
 
@@ -2215,7 +2391,7 @@ function startBattle(at, challenge = false, target = null) {
     normalizeFleet(enemies, ep);
     scheduleOpeningFire(allies, at, i);
     scheduleOpeningFire(enemies, at, i);
-    s.mission = { i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
+    s.mission = { build: deployedBuild(), i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
 }
 function damage(m, a, b, amount, at, kind, splash = false) {
     if (b.hp <= 0 || amount <= 0)
@@ -2308,6 +2484,7 @@ function stepBattle(m, at) {
     if (m.result)
         return;
     resolveShots(m, at);
+    stepLoadout(m, at);
     stepBossMove(m, at);
     if (m.boss && m.phase === 1 && health(m.enemies) < .5) {
         m.phase = 2;
@@ -2332,7 +2509,8 @@ function stepBattle(m, at) {
         let n = Math.floor((at - m.start) / 500) + (+a.id.slice(1)) * 7 + m.i * 3 + (friendly ? 0 : 5);
         let crit = n % 11 === 0;
         let d = a.damage * (crit ? 1.25 : 1) * (friendly && at < m.boostUntil ? (m.overchargeMultiplier ?? 1.65) : 1) * (!friendly && m.phase === 2 ? 1.15 : 1) * (!friendly && at < m.braceUntil ? .55 : 1) * (.65 + .35 * a.hp / a.maxHp);
-        launch(m, a, b, d * bossShotMultiplier(m, a, b, at, s.stance), at, crit ? 'crit' : a.type);
+        const factor = buildMultiplier(m, a, b, at, crit);
+        launch(m, a, b, d * factor * bossShotMultiplier(m, a, b, at, s.stance), at, crit ? 'crit' : a.type);
         a.next = at + a.cd;
     }
 }
@@ -2344,6 +2522,7 @@ function finish(m, at) {
         s.credits += f.credits;
         s.xp += 30 + m.i * 10;
         s.kills++;
+        awardCore(m);
         if (!m.challenge) {
             s.battleSeconds = s.battleSeconds * .7 + (at - m.start) / 1000 * .3;
             if (!m.commandUsed) s.farmResults[m.i] = 'win';
@@ -2378,6 +2557,39 @@ function finish(m, at) {
         s.farmTarget = null;
     }
     startBattle(at, challenge && target > s.highest, target);
+}
+
+function stepLoadout(m, at) {
+    if (!m.build) return;
+    const { core, rank, doctrine } = m.build;
+    const elapsed = at - m.start;
+    const allies = alive(m.allies);
+    const enemies = alive(m.enemies);
+    if (!allies.length || !enemies.length) return;
+    const fortress = doctrine === 'fortress' && elapsed === 5000;
+    const siphon = core === 'siphon' && elapsed % 4000 === 0;
+    if (fortress || siphon) {
+        for (const u of allies) {
+            const shieldBefore = u.shield;
+            u.shield = Math.min(u.maxShield, u.shield + u.maxShield * (fortress ? .25 : coreStrength(rank) / 100));
+            if (u.shield > shieldBefore) {
+                m.events.push({ kind: 'shieldRestore', b: u.id, at, shieldBefore, shieldAfter: u.shield });
+                m.pulse = { at, text: fortress ? 'Fortress · Shields restored' : 'Flux Siphon · Shields restored' };
+            }
+        }
+    }
+    if (core !== 'arc' || elapsed % 3000 !== 0) return;
+    const source = allies[0];
+    const dps = allies.reduce((sum, u) => sum + u.damage * 1000 / u.cd, 0);
+    const first = target(source, enemies, m);
+    const chain = [first, ...enemies.filter(u => u !== first).slice(0, 2)];
+    let previous = source;
+    for (const u of chain) {
+        m.events.push({ kind: 'arc', a: previous.id, b: u.id, at });
+        damage(m, source, u, dps * coreStrength(rank) / 50, at, 'arc');
+        previous = u;
+    }
+    m.pulse = { at, text: 'Storm Reactor · ' + chain.length + (chain.length === 1 ? ' strike' : ' strikes') };
 }
 
 
@@ -2433,6 +2645,69 @@ function catchup(from, to) {
         }
     }
     advance(from, to);
+}
+
+
+// ===== src/loadout-ui.js =====
+
+
+
+function bindLoadout(act) {
+    $('doctrines').innerHTML = Object.entries(doctrines).map(([id, [name, effect]]) =>
+        '<button data-doctrine="' + id + '"><b>' + name + '</b><small>' + effect + '</small></button>').join('');
+    $('coreList').innerHTML = Object.entries(cores).map(([id, [name, rarity]]) =>
+        '<button data-core="' + id + '" class="tier-' + rarity + '"><span>' + rarity + '</span><b>' + name + '</b><small></small></button>').join('');
+    for (const button of document.querySelectorAll('[data-doctrine],[data-core]')) {
+        button.onclick = () => act(() => {
+            if (button.dataset.core) s.core = button.dataset.core;
+            else s.doctrine = button.dataset.doctrine;
+        });
+    }
+    $('openBuild').onclick = () => {
+        document.querySelector('[data-tab="fleet"]').click();
+        $('loadout').open = true;
+        $('loadout').scrollIntoView({block:'center'});
+    };
+}
+
+function buildName(build) {
+    return [doctrines[build?.doctrine]?.[0], cores[build?.core]?.[0]].filter(Boolean).join(' + ') || 'Choose a specialization';
+}
+
+function renderLoadout() {
+    const m = s.mission;
+    const active = m.build;
+    const pending = (active?.core ?? null) !== s.core || (active?.doctrine ?? null) !== s.doctrine ||
+        (active?.rank || 0) !== (s.cores[s.core] || 0);
+    $('buildName').textContent = buildName(s) + (pending ? ' · Next battle' : '');
+    $('activeBuild').textContent = m.pulse && clock.last - m.pulse.at < 1500 ? m.pulse.text :
+        'Loadout · ' + buildName(active) + (pending ? ' · Change queued' : '');
+    const drop = s.discovery;
+    $('latestCore').textContent = drop ? 'S' + drop.sector + ' loot · ' + cores[drop.key][1] + ' ' +
+        cores[drop.key][0] + ' · Rank ' + drop.rank + (drop.key === s.core ? ' · Equipped' : ' · Inspect ›') :
+        'Win a battle to recover your first core ›';
+    $('latestCore').className = drop ? 'tier-' + cores[drop.key][1] : '';
+    const cue = $('buildCue');
+    const recent = drop && clock.last >= drop.at && clock.last - drop.at < 2800;
+    const message = recent ? (drop.rank === 1 ? 'Recovered ' : 'Upgraded ') + cores[drop.key][0] + ' · Rank ' + drop.rank :
+        m.pulse && clock.last - m.pulse.at < 1400 ? m.pulse.text :
+        m.result === 'win' && m.boss ? 'Boss defeated · Sector ' + (m.i + 1) : '';
+    if (cue.textContent !== message) {
+        cue.hidden = !message;
+        cue.textContent = message;
+        cue.className = recent ? 'tier-' + cores[drop.key][1] : '';
+    }
+    if (!$('loadout').open) return;
+    for (const button of $('doctrines').children)
+        button.setAttribute('aria-pressed', String(button.dataset.doctrine === s.doctrine));
+    for (const button of $('coreList').children) {
+        const id = button.dataset.core;
+        const rank = s.cores[id] || 0;
+        button.disabled = !rank;
+        button.setAttribute('aria-pressed', String(id === s.core));
+        button.querySelector('small').textContent = (rank ? 'Rank ' + rank + '/3' : 'Locked') +
+            ' · ' + cores[id][3](coreStrength(rank || 1));
+    }
 }
 
 
@@ -2555,6 +2830,19 @@ function renderEconomy() {
     $('aeWarning').textContent = r.aeDemand > r.aeIn + 1e-7 ? (s.aether > 1e-7 ? '⚠ Aether stockpile draining. Trade output will slow when empty.' : '⚠ Trade beacons starved of aether (' + rateText(r.aeOut).replace('+', '') + '/' + r.aeDemand + ' aether/s supplied).') : '';
 }
 
+function purchaseShortfall(cost) {
+    const stock = [s.ore, s.aether, s.credits];
+    return costText(cost.map((amount, i) => Math.max(0, Math.ceil(amount - stock[i] - 1e-8))));
+}
+function showShortfall(button, cost) {
+    const missing = cost && purchaseShortfall(cost);
+    button.classList.toggle('shortfall', !!missing);
+    if (!missing) return;
+    const line = document.createElement('small');
+    line.textContent = 'Still need ' + missing;
+    button.append(line);
+}
+
 
 // ===== src/abilities.js =====
 // Commander abilities and cooldowns.
@@ -2599,6 +2887,7 @@ function ability(k, now) {
 
 
 // ===== src/research-ui.js =====
+
 // Research screen: live previews use the same calculation as combat recommendations.
 
 
@@ -2678,11 +2967,13 @@ function renderResearch() {
         button.disabled = !affordable;
         button.textContent = maxed ? 'Fully researched' : !quantity ? 'No affordable ranks' :
             'Research' + (quantity > 1 ? ' ×' + quantity : '') + ' · ' + formatCostValue(credits) + ' cr';
+        showShortfall(button, !maxed && !affordable && (quantity ? [0, 0, credits] : techQuote(key).cost));
     }
 }
 
 
 // ===== src/ui.js =====
+
 
 // Main management interface and player input.
 
@@ -2701,6 +2992,7 @@ function render() {
     for (let k of ['ore', 'aether', 'credits'])
         $(k).textContent = fmt(s[k]);
     renderEconomy();
+    renderLoadout();
     renderResearch();
     $('level').textContent = 'LVL ' + level();
     $('rank').textContent = fmt(s.xp) + ' XP';
@@ -2714,6 +3006,7 @@ function render() {
         b.textContent = !quote.quantity ? 'None affordable' :
             (quote.quantity > 1 ? 'Buy ×' + quote.quantity + ' · ' : '') + costText(quote.cost);
         b.disabled = !quote.affordable;
+        showShortfall(b, b.disabled && (quote.quantity ? quote.cost : costs(b.dataset.buy)));
     }
     const rosterPower = power();
     $('power').textContent = fmt(rosterPower);
@@ -2845,10 +3138,19 @@ function renderSectorMap() {
 }
 function renderTactics() {
     let m = s.mission;
+    const cue = bossCounter(m, clock.last, s.cooldowns);
     for (let [k, n] of [['boost', 'Overcharge'], ['brace', 'Shield pulse'], ['barrage', 'Barrage']]) {
         let sec = Math.ceil(Math.max(0, (s.cooldowns[k] || 0) - clock.last) / 1000);
         $(k).textContent = n + (sec ? ' · ' + sec + 's' : '');
-        $(k).disabled = !!m.result || sec > 0;
+        const button = $(k);
+        button.disabled = !!m.result || sec > 0;
+        button.classList.toggle('counter', cue?.key === k);
+        if (cue?.key === k) {
+            button.style.setProperty('--remaining', cue.fraction * 100 + '%');
+            const line = document.createElement('small');
+            line.textContent = cue.label + ' · ' + cue.seconds + 's' + (cue.active ? ' left' : '');
+            button.append(line);
+        }
     }
     $('stance').value = s.stance;
     const tactical = $('tacticalToggle').getAttribute('aria-pressed') === 'true';
@@ -2881,6 +3183,7 @@ function bindUI({ tick, save }) {
         render();
         save();
     }
+    bindLoadout(act);
     function buy(k, selection = 1) {
         const quote = purchaseQuote(k, selection);
         if (quote.affordable) {
@@ -4477,6 +4780,7 @@ function frame(ms) {
         const b = map[e.b];
         if (!b || b.transit?.phase==='departure') continue;
         const impactQuality=e.visualOnly?secondaryQuality:quality;
+        if (e.kind === 'arc' && map[e.a]) drawStormArc(ctx, map[e.a], b, wall - e.at);
         if (e.kind === 'shieldRestore') shieldRecharge(ctx, b, e, wall - e.at, impactQuality, region);
         if (e.kind === 'impact') {
             if (e.shield) shieldImpact(ctx, b, e, wall - e.at, impactQuality, region, map[e.shieldSource || e.a], map[e.breakSource]);
@@ -4617,6 +4921,32 @@ function startRenderer() {
         inspect();
     });
     requestAnimationFrame(frame);
+}
+
+function drawStormArc(ctx, a, b, age) {
+    if (age < 0 || age > 520) return;
+    ctx.save();
+    ctx.globalAlpha = 1 - age / 520;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    const amplitude = Math.min(10, Math.hypot(b.y - a.y, b.x - a.x) / 6);
+    for (let i = 1; i < 12; i++) {
+        const offset = amplitude * Math.sin(i * 17 + Math.floor(age / 80) * 3);
+        ctx.lineTo(a.x + (b.x - a.x) * i / 12 - offset * Math.sin(angle),
+            a.y + (b.y - a.y) * i / 12 + offset * Math.cos(angle));
+    }
+    ctx.lineTo(b.x, b.y);
+    ctx.shadowColor = '#9966ff';
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = '#aa79ff';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.strokeStyle = '#f1ffff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
 }
 
 

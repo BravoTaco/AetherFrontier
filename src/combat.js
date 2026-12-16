@@ -1,3 +1,4 @@
+import { awardCore, deployedBuild, buildMultiplier, coreStrength } from './loadout.js';
 // Battle lifecycle, targeting, projectile scheduling and damage resolution.
 import { s } from './state.js?v=9.6.1';
 import { STEP, MIN_BATTLE, MAX_BATTLE, VICTORY_MS, foe } from './config.js?v=9.6.1';
@@ -34,7 +35,7 @@ export function startBattle(at, challenge = false, target = null) {
     normalizeFleet(enemies, ep);
     scheduleOpeningFire(allies, at, i);
     scheduleOpeningFire(enemies, at, i);
-    s.mission = { i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
+    s.mission = { build: deployedBuild(), i, challenge, boss, start: at, next: at + STEP, allies, enemies, events: [], pending: [], result: null, end: at + MAX_BATTLE, boostUntil: 0, braceUntil: 0, phase: 1 };
 }
 export function damage(m, a, b, amount, at, kind, splash = false) {
     if (b.hp <= 0 || amount <= 0)
@@ -127,6 +128,7 @@ export function stepBattle(m, at) {
     if (m.result)
         return;
     resolveShots(m, at);
+    stepLoadout(m, at);
     stepBossMove(m, at);
     if (m.boss && m.phase === 1 && health(m.enemies) < .5) {
         m.phase = 2;
@@ -151,7 +153,8 @@ export function stepBattle(m, at) {
         let n = Math.floor((at - m.start) / 500) + (+a.id.slice(1)) * 7 + m.i * 3 + (friendly ? 0 : 5);
         let crit = n % 11 === 0;
         let d = a.damage * (crit ? 1.25 : 1) * (friendly && at < m.boostUntil ? (m.overchargeMultiplier ?? 1.65) : 1) * (!friendly && m.phase === 2 ? 1.15 : 1) * (!friendly && at < m.braceUntil ? .55 : 1) * (.65 + .35 * a.hp / a.maxHp);
-        launch(m, a, b, d * bossShotMultiplier(m, a, b, at, s.stance), at, crit ? 'crit' : a.type);
+        const factor = buildMultiplier(m, a, b, at, crit);
+        launch(m, a, b, d * factor * bossShotMultiplier(m, a, b, at, s.stance), at, crit ? 'crit' : a.type);
         a.next = at + a.cd;
     }
 }
@@ -163,6 +166,7 @@ export function finish(m, at) {
         s.credits += f.credits;
         s.xp += 30 + m.i * 10;
         s.kills++;
+        awardCore(m);
         if (!m.challenge) {
             s.battleSeconds = s.battleSeconds * .7 + (at - m.start) / 1000 * .3;
             if (!m.commandUsed) s.farmResults[m.i] = 'win';
@@ -197,4 +201,37 @@ export function finish(m, at) {
         s.farmTarget = null;
     }
     startBattle(at, challenge && target > s.highest, target);
+}
+
+function stepLoadout(m, at) {
+    if (!m.build) return;
+    const { core, rank, doctrine } = m.build;
+    const elapsed = at - m.start;
+    const allies = alive(m.allies);
+    const enemies = alive(m.enemies);
+    if (!allies.length || !enemies.length) return;
+    const fortress = doctrine === 'fortress' && elapsed === 5000;
+    const siphon = core === 'siphon' && elapsed % 4000 === 0;
+    if (fortress || siphon) {
+        for (const u of allies) {
+            const shieldBefore = u.shield;
+            u.shield = Math.min(u.maxShield, u.shield + u.maxShield * (fortress ? .25 : coreStrength(rank) / 100));
+            if (u.shield > shieldBefore) {
+                m.events.push({ kind: 'shieldRestore', b: u.id, at, shieldBefore, shieldAfter: u.shield });
+                m.pulse = { at, text: fortress ? 'Fortress · Shields restored' : 'Flux Siphon · Shields restored' };
+            }
+        }
+    }
+    if (core !== 'arc' || elapsed % 3000 !== 0) return;
+    const source = allies[0];
+    const dps = allies.reduce((sum, u) => sum + u.damage * 1000 / u.cd, 0);
+    const first = target(source, enemies, m);
+    const chain = [first, ...enemies.filter(u => u !== first).slice(0, 2)];
+    let previous = source;
+    for (const u of chain) {
+        m.events.push({ kind: 'arc', a: previous.id, b: u.id, at });
+        damage(m, source, u, dps * coreStrength(rank) / 50, at, 'arc');
+        previous = u;
+    }
+    m.pulse = { at, text: 'Storm Reactor · ' + chain.length + (chain.length === 1 ? ' strike' : ' strikes') };
 }
